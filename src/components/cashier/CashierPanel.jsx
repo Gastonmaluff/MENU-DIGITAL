@@ -4,6 +4,7 @@ import { useOrders } from '../../hooks/useOrders';
 import { orderService } from '../../services/orderService';
 import { formatFirebaseWriteError } from '../../utils/firebaseErrors';
 import { formatPrice } from '../../utils/format';
+import { formatAdditionalOption, getAdditionalOptions } from '../../utils/orderItems';
 
 const paymentMethods = [
   { value: 'efectivo', label: 'Efectivo', icon: WalletCards },
@@ -254,12 +255,21 @@ function CashierOrderCard({ order, selectedMethod, updating, onSelectMethod, onM
       </div>
 
       <div className="cashier-items">
-        {(order.items || []).map((item, index) => (
-          <div key={`${item.productId}-${index}`}>
-            <span>{item.quantity}x {item.name}</span>
-            <b>{formatPrice(item.subtotal)}</b>
-          </div>
-        ))}
+        {(order.items || []).map((item, index) => {
+          const additionalOptions = getAdditionalOptions(item);
+
+          return (
+            <div className="cashier-item-detail" key={`${item.productId}-${index}`}>
+              <span>{item.quantity}x {item.name}</span>
+              <b>{formatPrice(item.subtotal)}</b>
+              {additionalOptions.length > 0 && (
+                <small>{additionalOptions.map(formatAdditionalOption).join(' · ')}</small>
+              )}
+              {item.modifiers?.length > 0 && <small>{item.modifiers.join(' · ')}</small>}
+              {item.note && <small>Nota: {item.note}</small>}
+            </div>
+          );
+        })}
       </div>
 
       {order.note && <p className="cashier-note">Obs: {order.note}</p>}

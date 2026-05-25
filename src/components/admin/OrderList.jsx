@@ -12,6 +12,7 @@ import {
 import { useMemo, useState } from 'react';
 import { useOrders } from '../../hooks/useOrders';
 import { formatPrice } from '../../utils/format';
+import { formatAdditionalOption, getAdditionalOptions, getBasePrice } from '../../utils/orderItems';
 
 const statusLabels = {
   pendiente_pago: 'Pendiente de pago',
@@ -578,7 +579,7 @@ function OrderRecord({ order }) {
 
       <div className="orders-record-items">
         {items.slice(0, 4).map((item, index) => (
-          <span key={`${item.productId || item.name}-${index}`}>{item.quantity}x {item.name}</span>
+          <OrderItemSummary item={item} key={`${item.productId || item.name}-${index}`} />
         ))}
         {items.length > 4 && <span>+{items.length - 4} productos más</span>}
       </div>
@@ -602,12 +603,29 @@ function CancelledOrderRecord({ order }) {
       </header>
       <div className="orders-record-items">
         {items.slice(0, 4).map((item, index) => (
-          <span key={`${item.productId || item.name}-${index}`}>{item.quantity}x {item.name}</span>
+          <OrderItemSummary item={item} key={`${item.productId || item.name}-${index}`} />
         ))}
         {items.length > 4 && <span>+{items.length - 4} productos más</span>}
       </div>
       {order.cancelReason && <p>Motivo: {order.cancelReason}</p>}
     </article>
+  );
+}
+
+function OrderItemSummary({ item }) {
+  const additionalOptions = getAdditionalOptions(item);
+
+  return (
+    <span className="orders-item-summary">
+      <b>{item.quantity}x {item.name}</b>
+      {additionalOptions.length > 0 && (
+        <em>
+          Base {formatPrice(getBasePrice(item))} Gs · {additionalOptions.map(formatAdditionalOption).join(' · ')}
+        </em>
+      )}
+      {item.modifiers?.length > 0 && <em>{item.modifiers.join(' · ')}</em>}
+      {item.note && <em>Nota: {item.note}</em>}
+    </span>
   );
 }
 

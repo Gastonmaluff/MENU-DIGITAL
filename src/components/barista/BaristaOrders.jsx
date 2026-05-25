@@ -6,6 +6,7 @@ import { useSettings } from '../../hooks/useSettings';
 import { orderService } from '../../services/orderService';
 import { formatFirebaseWriteError } from '../../utils/firebaseErrors';
 import { formatPrice } from '../../utils/format';
+import { formatAdditionalOption, getAdditionalOptions } from '../../utils/orderItems';
 import ThemeWrapper from '../public/ThemeWrapper';
 
 const statusLabels = {
@@ -103,12 +104,21 @@ export default function BaristaOrders() {
               </div>
 
               <div className="barista-order-items">
-                {(order.items || []).map((item, index) => (
-                  <div key={`${item.productId}-${index}`}>
-                    <span>{item.quantity}x {item.name}</span>
-                    <b>{formatPrice(item.subtotal)}</b>
-                  </div>
-                ))}
+                {(order.items || []).map((item, index) => {
+                  const additionalOptions = getAdditionalOptions(item);
+
+                  return (
+                    <div className="barista-order-item-detail" key={`${item.productId}-${index}`}>
+                      <span>{item.quantity}x {item.name}</span>
+                      <b>{formatPrice(item.subtotal)}</b>
+                      {additionalOptions.length > 0 && (
+                        <small>{additionalOptions.map(formatAdditionalOption).join(' · ')}</small>
+                      )}
+                      {item.modifiers?.length > 0 && <small>{item.modifiers.join(' · ')}</small>}
+                      {item.note && <small>Nota: {item.note}</small>}
+                    </div>
+                  );
+                })}
               </div>
 
               {order.note && <p className="barista-order-note">Obs: {order.note}</p>}

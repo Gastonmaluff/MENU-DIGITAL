@@ -1,14 +1,17 @@
 import { CheckCircle2, ClipboardList, Loader2, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCategories } from '../../hooks/useCategories';
+import { useProductOptions } from '../../hooks/useProductOptions';
 import { useProducts } from '../../hooks/useProducts';
 import { useSettings } from '../../hooks/useSettings';
 import { orderService } from '../../services/orderService';
 import { resolveAssetUrl } from '../../utils/assets';
 import { formatPrice } from '../../utils/format';
 import { buildOrderWhatsAppUrl, normalizeWhatsAppNumber } from '../../utils/orderWhatsApp';
+import { formatAdditionalOption, normalizeAdditionalOption } from '../../utils/orderItems';
 import { getProductImageUrl } from '../../utils/productImages';
+import { getEnabledProductOptions } from '../../utils/productOptions';
 import ThemeWrapper from '../public/ThemeWrapper';
 
 const CATEGORY_TARGETS = [
@@ -19,14 +22,11 @@ const CATEGORY_TARGETS = [
   { key: 'no-coffee', label: 'No Coffee' },
 ];
 
-const QUICK_MODIFIERS = [
+const QUICK_INDICATIONS = [
   'Sin azúcar',
   'Con azúcar',
-  'Leche vegetal',
-  'Extra shot',
   'Sin hielo',
   'Extra hielo',
-  'Para llevar',
 ];
 
 const MODIFIER_CATEGORY_KEYS = ['cafes', 'iced-coffee'];
@@ -46,25 +46,64 @@ const findCategoryForTarget = (categories, target) =>
     return candidates.includes(target.key) || candidates.includes(normalizeText(target.label));
   });
 
-const getProductCartKey = (product) => product.id;
+const getSelectedAdditionalOptions = (product, selectedOptionIds, productOptions) => {
+  const availableOptions = getEnabledProductOptions(product, productOptions);
+  return availableOptions
+    .filter((option) => selectedOptionIds.includes(option.id))
+    .map((option) => normalizeAdditionalOption({
+      id: option.id,
+      name: option.nombre,
+      priceExtra: option.precioExtra,
+    }));
+};
 
-const createCartItem = ({ product, category, cartKey, modifiers = [], note = '', acceptsModifiers = false }) => ({
-  cartKey,
-  productId: product.id,
-  name: product.name,
+const createCartItem = ({
+  product,
   category,
-  quantity: 1,
-  unitPrice: Number(product.price || 0),
-  subtotal: Number(product.price || 0),
-  modifiers,
-  note,
-  acceptsModifiers,
-});
+  cartKey,
+  quantity = 1,
+  additionalOptions = [],
+  modifiers = [],
+  note = '',
+  acceptsModifiers = false,
+}) => {
+  const basePrice = Number(product.price || 0);
+  const additionalTotal = additionalOptions.reduce((sum, option) => sum + Number(option.priceExtra || 0), 0);
+  const unitPrice = basePrice + additionalTotal;
+  const normalizedQuantity = Math.max(1, Number(quantity || 1));
+
+  return {
+    cartKey,
+    productId: product.id,
+    name: product.name,
+    category,
+    quantity: normalizedQuantity,
+    basePrice,
+    additionalOptions,
+    additionalTotal,
+    unitPrice,
+    subtotal: normalizedQuantity * unitPrice,
+    modifiers,
+    note,
+    acceptsModifiers,
+  };
+};
 
 export default function BaristaPanel() {
   const { settings, syncing: syncingSettings } = useSettings();
   const { items: categories, syncing: syncingCategories, error: categoriesError } = useCategories();
-  const { items: products, syncing: syncingProducts, error: productsError } = useProducts();
+  const {
+    items: products,
+    syncing: syncingProducts,
+    error: productsError,
+    usingDemo: usingDemoProducts,
+  } = useProducts();
+  const {
+    items: productOptions,
+    syncing: syncingProductOptions,
+    error: productOptionsError,
+    usingDemo: usingDemoProductOptions,
+  } = useProductOptions();
   const [activeCategoryKey, setActiveCategoryKey] = useState(CATEGORY_TARGETS[0].key);
   const [cartItems, setCartItems] = useState([]);
   const [orderNote, setOrderNote] = useState('');
@@ -82,6 +121,7 @@ export default function BaristaPanel() {
   const activeCategory = fixedCategories.find((category) => category.key === activeCategoryKey);
   const activeCategoryId = activeCategory?.category?.id || '';
   const activeCategoryName = activeCategory?.category?.name || activeCategory?.label || '';
+  const effectiveProductOptions = usingDemoProductOptions && !usingDemoProducts ? [] : productOptions;
   const activeProducts = activeCategoryId
     ? products.filter((product) => product.active && product.categoryId === activeCategoryId)
     : [];
@@ -89,36 +129,11 @@ export default function BaristaPanel() {
 
   const itemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const total = cartItems.reduce((sum, item) => sum + item.subtotal, 0);
-  const syncing = syncingCategories || syncingProducts || syncingSettings;
-  const error = categoriesError || productsError;
+  const syncing = syncingCategories || syncingProducts || syncingProductOptions || syncingSettings;
+  const error = categoriesError || productsError || productOptionsError;
 
   const addProduct = (product) => {
-    setFeedback(null);
-    const cartKey = getProductCartKey(product);
-    setCartItems((current) => {
-      const existing = current.find((item) => item.cartKey === cartKey);
-      if (existing) {
-        return current.map((item) =>
-          item.cartKey === cartKey
-            ? {
-                ...item,
-                quantity: item.quantity + 1,
-                subtotal: (item.quantity + 1) * item.unitPrice,
-              }
-            : item,
-        );
-      }
-
-      return [
-        ...current,
-        createCartItem({
-          product,
-          category: activeCategoryName,
-          cartKey,
-          acceptsModifiers: activeCategoryAcceptsModifiers,
-        }),
-      ];
-    });
+    openNewModifierSheet(product);
   };
 
   const openNewModifierSheet = (product) => {
@@ -128,21 +143,31 @@ export default function BaristaPanel() {
       product,
       category: activeCategoryName,
       acceptsModifiers: activeCategoryAcceptsModifiers,
+      selectedOptionIds: [],
       modifiers: [],
       note: '',
+      quantity: 1,
     });
   };
 
   const openEditModifierSheet = (item) => {
     setFeedback(null);
+    const currentProduct = products.find((product) => product.id === item.productId);
+    const product = {
+      ...(currentProduct || { id: item.productId, name: item.name }),
+      name: item.name,
+      price: item.basePrice ?? currentProduct?.price ?? item.unitPrice,
+    };
     setModifierSheet({
       mode: 'edit',
       cartKey: item.cartKey,
-      product: { id: item.productId, name: item.name, price: item.unitPrice },
+      product,
       category: item.category,
       acceptsModifiers: item.acceptsModifiers,
+      selectedOptionIds: (item.additionalOptions || []).map((option) => option.id).filter(Boolean),
       modifiers: item.modifiers || [],
       note: item.note || '',
+      quantity: item.quantity || 1,
     });
   };
 
@@ -156,8 +181,32 @@ export default function BaristaPanel() {
     });
   };
 
+  const toggleSheetAdditionalOption = (optionId) => {
+    setModifierSheet((current) => {
+      if (!current) return current;
+      const selectedOptionIds = current.selectedOptionIds || [];
+      return {
+        ...current,
+        selectedOptionIds: selectedOptionIds.includes(optionId)
+          ? selectedOptionIds.filter((id) => id !== optionId)
+          : [...selectedOptionIds, optionId],
+      };
+    });
+  };
+
+  const updateSheetQuantity = (quantity) => {
+    setModifierSheet((current) =>
+      current ? { ...current, quantity: Math.max(1, Number(quantity || 1)) } : current,
+    );
+  };
+
   const saveModifierSheet = () => {
     if (!modifierSheet) return;
+    const additionalOptions = getSelectedAdditionalOptions(
+      modifierSheet.product,
+      modifierSheet.selectedOptionIds || [],
+      effectiveProductOptions,
+    );
 
     if (modifierSheet.mode === 'new') {
       const cartKey = `${modifierSheet.product.id}-${Date.now()}`;
@@ -167,6 +216,8 @@ export default function BaristaPanel() {
           product: modifierSheet.product,
           category: modifierSheet.category,
           cartKey,
+          quantity: modifierSheet.quantity,
+          additionalOptions,
           modifiers: modifierSheet.modifiers,
           note: modifierSheet.note.trim(),
           acceptsModifiers: modifierSheet.acceptsModifiers,
@@ -176,11 +227,16 @@ export default function BaristaPanel() {
       setCartItems((current) =>
         current.map((item) =>
           item.cartKey === modifierSheet.cartKey
-            ? {
-                ...item,
+            ? createCartItem({
+                product: modifierSheet.product,
+                category: modifierSheet.category,
+                cartKey: item.cartKey,
+                quantity: modifierSheet.quantity,
+                additionalOptions,
                 modifiers: modifierSheet.modifiers,
                 note: modifierSheet.note.trim(),
-              }
+                acceptsModifiers: modifierSheet.acceptsModifiers,
+              })
             : item,
         ),
       );
@@ -228,6 +284,9 @@ export default function BaristaPanel() {
         name: item.name,
         category: item.category,
         quantity: item.quantity,
+        basePrice: item.basePrice,
+        additionalOptions: item.additionalOptions || [],
+        additionalTotal: item.additionalTotal || 0,
         unitPrice: item.unitPrice,
         subtotal: item.subtotal,
         modifiers: item.modifiers,
@@ -408,8 +467,14 @@ export default function BaristaPanel() {
                   <div>
                     <strong>{item.name}</strong>
                     <span>{formatPrice(item.subtotal)}</span>
-                    {(item.modifiers.length > 0 || item.note) && (
-                      <small>{[...item.modifiers, item.note].filter(Boolean).join(' · ')}</small>
+                    {((item.additionalOptions || []).length > 0 || item.modifiers.length > 0 || item.note) && (
+                      <small>
+                        {[
+                          ...(item.additionalOptions || []).map(formatAdditionalOption),
+                          ...item.modifiers,
+                          item.note,
+                        ].filter(Boolean).join(' · ')}
+                      </small>
                     )}
                   </div>
                   <button className="barista-options" type="button" onClick={() => openEditModifierSheet(item)}>
@@ -448,9 +513,12 @@ export default function BaristaPanel() {
         {modifierSheet && (
           <ModifierSheet
             sheet={modifierSheet}
+            productOptions={effectiveProductOptions}
             onClose={() => setModifierSheet(null)}
+            onToggleAdditionalOption={toggleSheetAdditionalOption}
             onToggleModifier={toggleSheetModifier}
             onNoteChange={(note) => setModifierSheet((current) => ({ ...current, note }))}
+            onQuantityChange={updateSheetQuantity}
             onSave={saveModifierSheet}
           />
         )}
@@ -495,7 +563,31 @@ function QuantityStepper({ quantity, onDecrease, onIncrease }) {
   );
 }
 
-function ModifierSheet({ sheet, onClose, onToggleModifier, onNoteChange, onSave }) {
+function ModifierSheet({
+  sheet,
+  productOptions,
+  onClose,
+  onToggleAdditionalOption,
+  onToggleModifier,
+  onNoteChange,
+  onQuantityChange,
+  onSave,
+}) {
+  const availableOptions = useMemo(
+    () => getEnabledProductOptions(sheet.product, productOptions),
+    [sheet.product, productOptions],
+  );
+  const selectedAdditionalOptions = getSelectedAdditionalOptions(
+    sheet.product,
+    sheet.selectedOptionIds || [],
+    productOptions,
+  );
+  const basePrice = Number(sheet.product.price || 0);
+  const additionalTotal = selectedAdditionalOptions.reduce((sum, option) => sum + option.priceExtra, 0);
+  const unitSubtotal = basePrice + additionalTotal;
+  const quantity = Math.max(1, Number(sheet.quantity || 1));
+  const lineSubtotal = unitSubtotal * quantity;
+
   return (
     <div className="barista-modifier-backdrop" role="presentation" onClick={onClose}>
       <section className="barista-modifier-sheet" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
@@ -509,19 +601,47 @@ function ModifierSheet({ sheet, onClose, onToggleModifier, onNoteChange, onSave 
           </button>
         </div>
 
+        {availableOptions.length > 0 && (
+          <section className="barista-modifier-section">
+            <strong>Adicionales</strong>
+            <div className="barista-modifier-chips" aria-label="Adicionales">
+              {availableOptions.map((option) => {
+                const isActive = (sheet.selectedOptionIds || []).includes(option.id);
+
+                return (
+                  <button
+                    className={isActive ? 'is-active' : ''}
+                    type="button"
+                    key={option.id}
+                    aria-pressed={isActive}
+                    onClick={() => onToggleAdditionalOption(option.id)}
+                  >
+                    {option.nombre}
+                    {option.precioExtra > 0 && <span>+{formatPrice(option.precioExtra)} Gs</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {sheet.acceptsModifiers && (
-          <div className="barista-modifier-chips" aria-label="Modificadores rápidos">
-            {QUICK_MODIFIERS.map((modifier) => (
-              <button
-                className={sheet.modifiers.includes(modifier) ? 'is-active' : ''}
-                type="button"
-                key={modifier}
-                onClick={() => onToggleModifier(modifier)}
-              >
-                {modifier}
-              </button>
-            ))}
-          </div>
+          <section className="barista-modifier-section">
+            <strong>Indicaciones</strong>
+            <div className="barista-modifier-chips" aria-label="Indicaciones">
+              {QUICK_INDICATIONS.map((modifier) => (
+                <button
+                  className={sheet.modifiers.includes(modifier) ? 'is-active' : ''}
+                  type="button"
+                  key={modifier}
+                  aria-pressed={sheet.modifiers.includes(modifier)}
+                  onClick={() => onToggleModifier(modifier)}
+                >
+                  {modifier}
+                </button>
+              ))}
+            </div>
+          </section>
         )}
 
         <label className="barista-item-note">
@@ -532,6 +652,39 @@ function ModifierSheet({ sheet, onClose, onToggleModifier, onNoteChange, onSave 
             placeholder="Ej: tibio, poco hielo, sin canela"
           />
         </label>
+
+        <section className="barista-price-summary" aria-label="Resumen del precio">
+          <div className="barista-modifier-quantity">
+            <span>Cantidad</span>
+            <QuantityStepper
+              quantity={quantity}
+              onDecrease={() => onQuantityChange(quantity - 1)}
+              onIncrease={() => onQuantityChange(quantity + 1)}
+            />
+          </div>
+          <div>
+            <span>Precio base</span>
+            <strong>{formatPrice(basePrice)} Gs</strong>
+          </div>
+          <div>
+            <span>Adicionales</span>
+            <strong>{additionalTotal > 0 ? `+${formatPrice(additionalTotal)} Gs` : '0 Gs'}</strong>
+          </div>
+          {selectedAdditionalOptions.length > 0 && (
+            <ul>
+              {selectedAdditionalOptions.map((option) => (
+                <li key={option.id || option.name}>
+                  <span>{option.name}</span>
+                  <b>{option.priceExtra > 0 ? `+${formatPrice(option.priceExtra)} Gs` : 'Sin recargo'}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="barista-price-total">
+            <span>Subtotal</span>
+            <strong>{formatPrice(lineSubtotal)} Gs</strong>
+          </div>
+        </section>
 
         <div className="barista-modifier-actions">
           <button type="button" onClick={onClose}>Cancelar</button>

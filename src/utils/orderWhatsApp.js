@@ -1,4 +1,11 @@
 import { formatPrice } from './format';
+import {
+  formatAdditionalOption,
+  getAdditionalOptions,
+  getBasePrice,
+  getItemSubtotal,
+  getUnitPrice,
+} from './orderItems';
 
 export const normalizeWhatsAppNumber = (value = '') =>
   value
@@ -27,12 +34,21 @@ export const buildOrderWhatsAppMessage = ({
 
   items.forEach((item) => {
     const quantity = Number(item.quantity || 0);
-    const unitPrice = Number(item.unitPrice || 0);
-    const subtotal = Number(item.subtotal || quantity * unitPrice);
+    const basePrice = getBasePrice(item);
+    const unitPrice = getUnitPrice(item);
+    const subtotal = getItemSubtotal(item);
+    const additionalOptions = getAdditionalOptions(item);
     const priceText = quantity > 1
       ? `${formatPrice(unitPrice)} c/u`
       : formatPrice(subtotal);
     lines.push(`- ${quantity}x ${item.name} \u2014 ${priceText}`);
+
+    if (additionalOptions.length) {
+      lines.push(`  Base: ${formatPrice(basePrice)} Gs`);
+      additionalOptions.forEach((option) => {
+        lines.push(`  + ${formatAdditionalOption(option)}`);
+      });
+    }
 
     const details = [...(item.modifiers || []), item.note].filter(Boolean);
     if (details.length) lines.push(`  ${details.join(' \u00b7 ')}`);

@@ -1576,6 +1576,19 @@ button { cursor: pointer; }
   flex-wrap: wrap;
   gap: 8px;
 }
+.barista-modifier-section {
+  display: grid;
+  gap: 9px;
+}
+.barista-modifier-section > strong,
+.barista-price-summary > div > span,
+.barista-modifier-quantity > span {
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
 .barista-modifier-chips button {
   min-height: 42px;
   border: 1px solid var(--border);
@@ -1584,6 +1597,11 @@ button { cursor: pointer; }
   color: var(--text-primary);
   padding: 9px 12px;
   font-weight: 850;
+}
+.barista-modifier-chips button span {
+  color: currentColor;
+  opacity: 0.78;
+  margin-left: 4px;
 }
 .barista-modifier-chips button.is-active {
   background: var(--accent);
@@ -1598,6 +1616,54 @@ button { cursor: pointer; }
   border-color: var(--border);
   background: var(--surface);
   color: var(--text-primary);
+}
+.barista-price-summary {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+.barista-price-summary > div,
+.barista-price-summary li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.barista-price-summary strong,
+.barista-price-summary b {
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.barista-price-summary ul {
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 6px;
+  list-style: none;
+}
+.barista-price-summary li span,
+.barista-price-summary li b {
+  font-size: 0.86rem;
+  font-weight: 850;
+}
+.barista-price-total {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.barista-price-total strong {
+  color: var(--accent);
+  font-size: 1.24rem;
+}
+.barista-modifier-quantity .barista-stepper {
+  grid-template-columns: 42px 34px 42px;
+}
+.barista-modifier-quantity .barista-stepper button {
+  width: 42px;
+  height: 42px;
 }
 .barista-modifier-actions {
   display: grid;
@@ -1700,6 +1766,17 @@ button { cursor: pointer; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.barista-order-items .barista-order-item-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.barista-order-item-detail small {
+  grid-column: 1 / -1;
+  color: var(--accent);
+  font-size: 0.76rem;
+  font-weight: 850;
 }
 .barista-order-note {
   margin: 0;
@@ -1914,6 +1991,17 @@ button { cursor: pointer; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.cashier-items .cashier-item-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+.cashier-item-detail small {
+  grid-column: 1 / -1;
+  color: #8b541d;
+  font-size: 0.76rem;
+  font-weight: 850;
 }
 .cashier-note {
   margin: 0;
@@ -2918,6 +3006,21 @@ textarea {
   padding: 7px 9px;
   font-size: 0.82rem;
   font-weight: 850;
+}
+.orders-record-items .orders-item-summary {
+  border-radius: 13px;
+  display: grid;
+  gap: 3px;
+  max-width: 100%;
+}
+.orders-item-summary b {
+  font-size: 0.82rem;
+}
+.orders-item-summary em {
+  color: #8b541d;
+  font-size: 0.72rem;
+  font-style: normal;
+  line-height: 1.25;
 }
 .orders-record-card p,
 .orders-cancelled-card p {

@@ -11,6 +11,14 @@ import {
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../firebase';
 import { formatFirebaseWriteError } from '../utils/firebaseErrors';
+import {
+  getAdditionalTotal,
+  getBasePrice,
+  getItemSubtotal,
+  getUnitPrice,
+  normalizeAdditionalOptions,
+  toMoneyNumber,
+} from '../utils/orderItems';
 import { requireAuthenticatedUser } from './firestoreService';
 
 export const ORDER_STATUSES = [
@@ -82,14 +90,23 @@ export const formatOrderNumber = (sequence) =>
 
 export const normalizeOrderItem = (item = {}) => {
   const quantity = Math.max(1, Number(item.quantity || 1));
-  const unitPrice = Number(item.unitPrice || item.price || 0);
-  const subtotal = Number(item.subtotal ?? quantity * unitPrice);
+  const additionalOptions = normalizeAdditionalOptions(item.additionalOptions || item.adicionales || item.additions);
+  const additionalTotal = getAdditionalTotal({ ...item, additionalOptions });
+  const basePrice =
+    item.basePrice === undefined && item.priceBase === undefined && item.unitBasePrice === undefined && additionalTotal > 0
+      ? Math.max(0, toMoneyNumber(item.unitPrice ?? item.price) - additionalTotal)
+      : getBasePrice({ ...item, additionalOptions });
+  const unitPrice = getUnitPrice({ ...item, basePrice, additionalOptions, additionalTotal });
+  const subtotal = getItemSubtotal({ ...item, quantity, basePrice, additionalOptions, additionalTotal, unitPrice });
 
   return {
     productId: item.productId || item.id || '',
     name: item.name || '',
     category: item.category || item.categoryName || '',
     quantity,
+    basePrice,
+    additionalOptions,
+    additionalTotal,
     unitPrice,
     subtotal,
     modifiers: cleanArray(item.modifiers),
