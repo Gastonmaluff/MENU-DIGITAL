@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
+import { getProductImageTransformStyle, hasCustomProductImageTransform } from '../../utils/productImageTuning';
 import { getProductFeaturedImageUrl, getProductImageUrl } from '../../utils/productImages';
 import ProductImage from './ProductImage';
 import ProductOptionIcons from './ProductOptionIcons';
@@ -15,7 +16,14 @@ export default function ProductDetailModal({ product, products, productOptions, 
           <X size={22} />
         </button>
         <div className="modal-hero">
-          <ProductImage size="large" src={getProductFeaturedImageUrl(product) || getProductImageUrl(product)} alt={product.name} loading="eager" />
+          <div
+            className="modal-image-stage"
+            style={hasCustomProductImageTransform(product.detailImageTransform)
+              ? getProductImageTransformStyle(product.detailImageTransform)
+              : undefined}
+          >
+            <ProductImage size="large" src={getProductFeaturedImageUrl(product) || getProductImageUrl(product)} alt={product.name} loading="eager" />
+          </div>
           <div>
             <span className="modal-kicker">Detalle del producto</span>
             <h3>{product.name}</h3>

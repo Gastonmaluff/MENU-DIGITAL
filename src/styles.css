@@ -1051,6 +1051,24 @@ button { cursor: pointer; }
   align-items: center;
   gap: 26px;
 }
+.modal-image-stage {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+}
+.modal-image-stage[style*='--product-image-scale'] {
+  overflow: hidden;
+  border-radius: calc(var(--radius-card) - 12px);
+}
+.modal-image-stage[style*='--product-image-scale'] .product-image {
+  transform:
+    translate(
+      var(--product-image-x, 0),
+      var(--product-image-y, 0)
+    )
+    scale(var(--product-image-scale, 1));
+  transform-origin: center center;
+}
 .modal-kicker,
 .admin-page-header span {
   color: var(--accent);
@@ -3435,6 +3453,44 @@ textarea {
 }
 .image-adjust-preview-card:hover {
   transform: none;
+}
+.image-adjust-preview-detail {
+  width: min(360px, 100%);
+  max-height: none;
+  overflow: visible;
+  padding: 20px;
+  box-shadow: 0 18px 45px rgba(79, 52, 31, 0.13);
+}
+.image-adjust-preview-detail .modal-close {
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+}
+.image-adjust-preview-detail .modal-hero {
+  grid-template-columns: 1fr;
+  gap: 8px;
+  text-align: center;
+}
+.image-adjust-preview-detail .modal-image-stage {
+  overflow: hidden;
+  border-radius: 18px;
+}
+.image-adjust-preview-detail .product-image-frame--large {
+  height: 235px;
+}
+.image-adjust-preview-detail h3 {
+  margin: 5px 0;
+  font-size: 2rem;
+}
+.image-adjust-preview-detail strong {
+  font-size: 1.28rem;
+  margin-bottom: 6px;
+}
+.image-adjust-preview-detail p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
 }
 .image-adjust-drag-area {
   pointer-events: auto;

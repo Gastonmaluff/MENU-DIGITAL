@@ -15,4 +15,5 @@ export const normalizeProductImageFields = (product) => ({
   imageUrl: getProductImageUrl(product),
   featuredImageUrl: getProductFeaturedImageUrl(product),
   imageTransform: normalizeProductImageTransform(product?.imageTransform),
+  detailImageTransform: normalizeProductImageTransform(product?.detailImageTransform),
 });

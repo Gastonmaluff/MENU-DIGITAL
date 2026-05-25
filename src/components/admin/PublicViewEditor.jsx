@@ -401,6 +401,12 @@ function ProductEditor({ product, productOptions, saving, nameInputRef, onOption
         />
         <ProductImageCardAdjuster
           product={form}
+          value={form.detailImageTransform}
+          variant="detail"
+          onChange={(detailImageTransform) => setForm({ ...form, detailImageTransform })}
+        />
+        <ProductImageCardAdjuster
+          product={form}
           value={form.imageTransform}
           onChange={(imageTransform) => setForm({ ...form, imageTransform })}
         />

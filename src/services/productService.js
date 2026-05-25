@@ -40,6 +40,7 @@ export const normalizeProductPayload = (payload) => {
     imageUrl: getProductImageUrl(payload),
     featuredImageUrl: getProductFeaturedImageUrl(payload),
     imageTransform: normalizeProductImageTransform(payload.imageTransform),
+    detailImageTransform: normalizeProductImageTransform(payload.detailImageTransform),
     price: Number(payload.price || 0),
     sortOrder: Number(payload.sortOrder || 0),
     tags: cleanArray(payload.tags),

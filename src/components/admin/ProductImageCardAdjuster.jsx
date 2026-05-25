@@ -7,7 +7,7 @@ import {
   getProductImageTransformStyle,
   normalizeProductImageTransform,
 } from '../../utils/productImageTuning';
-import { getProductImageUrl } from '../../utils/productImages';
+import { getProductFeaturedImageUrl, getProductImageUrl } from '../../utils/productImages';
 import ProductImage from '../public/ProductImage';
 
 const stepTransform = (transform, changes) =>
@@ -18,12 +18,25 @@ const stepTransform = (transform, changes) =>
     ),
   });
 
-export default function ProductImageCardAdjuster({ product, value, onChange }) {
+export default function ProductImageCardAdjuster({
+  product,
+  value,
+  onChange,
+  variant = 'card',
+}) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(normalizeProductImageTransform(value));
   const dragRef = useRef(null);
-  const imageUrl = getProductImageUrl(product);
+  const isDetail = variant === 'detail';
+  const imageUrl = isDetail
+    ? getProductFeaturedImageUrl(product) || getProductImageUrl(product)
+    : getProductImageUrl(product);
   const canAdjust = Boolean(resolveAssetUrl(imageUrl));
+  const buttonLabel = isDetail ? 'Ajustar foto en el detalle' : 'Ajustar foto en la card';
+  const title = buttonLabel;
+  const emptyMessage = isDetail
+    ? 'Cargá una imagen principal o destacada para ajustar su encuadre.'
+    : 'Cargá una imagen principal para ajustar su encuadre.';
 
   useEffect(() => {
     if (!open) setDraft(normalizeProductImageTransform(value));
@@ -79,9 +92,9 @@ export default function ProductImageCardAdjuster({ product, value, onChange }) {
         onClick={() => setOpen(true)}
         disabled={!canAdjust}
       >
-        <SlidersHorizontal size={17} /> Ajustar foto en la card
+        <SlidersHorizontal size={17} /> {buttonLabel}
       </button>
-      {!canAdjust && <small className="admin-warning-text">Cargá una imagen principal para ajustar su encuadre.</small>}
+      {!canAdjust && <small className="admin-warning-text">{emptyMessage}</small>}
 
       {open && (
         <div className="image-adjust-modal-backdrop" role="presentation" onClick={() => setOpen(false)}>
@@ -89,36 +102,60 @@ export default function ProductImageCardAdjuster({ product, value, onChange }) {
             <header className="image-adjust-header">
               <div>
                 <span>Encuadre visual</span>
-                <h2>Ajustar foto en la card</h2>
+                <h2>{title}</h2>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar editor"><X size={20} /></button>
             </header>
 
             <div className="image-adjust-body">
               <div className="image-adjust-preview-wrap">
-                <div
-                  className="product-card floating-product image-adjust-preview-card"
-                  style={getProductImageTransformStyle(draft)}
-                >
+                {isDetail ? (
+                  <article className="product-modal image-adjust-preview-detail">
+                    <button className="modal-close" type="button" aria-label="Cerrar detalle"><X size={18} /></button>
+                    <div className="modal-hero">
+                      <div
+                        className="modal-image-stage image-adjust-drag-area"
+                        style={getProductImageTransformStyle(draft)}
+                        onPointerDown={startDrag}
+                        onPointerMove={drag}
+                        onPointerUp={stopDrag}
+                        onPointerCancel={stopDrag}
+                      >
+                        <ProductImage size="large" src={imageUrl} alt={product.name || 'Producto'} loading="eager" />
+                      </div>
+                      <div>
+                        <span className="modal-kicker">Detalle del producto</span>
+                        <h3>{product.name || 'Producto'}</h3>
+                        <strong>{formatPrice(product.price)}</strong>
+                        <p>{product.description || product.shortDescription || 'Vista previa del detalle del producto.'}</p>
+                      </div>
+                    </div>
+                  </article>
+                ) : (
                   <div
-                    className="product-card-image-area image-adjust-drag-area"
-                    onPointerDown={startDrag}
-                    onPointerMove={drag}
-                    onPointerUp={stopDrag}
-                    onPointerCancel={stopDrag}
+                    className="product-card floating-product image-adjust-preview-card"
+                    style={getProductImageTransformStyle(draft)}
                   >
-                    <ProductImage size="small" src={imageUrl} alt={product.name || 'Producto'} loading="eager" />
-                  </div>
-                  <div className="product-card-content">
-                    <div className="product-card-copy">
-                      <h3>{product.name || 'Producto'}</h3>
-                      <p>{product.shortDescription || product.description || 'Vista previa del catálogo'}</p>
+                    <div
+                      className="product-card-image-area image-adjust-drag-area"
+                      onPointerDown={startDrag}
+                      onPointerMove={drag}
+                      onPointerUp={stopDrag}
+                      onPointerCancel={stopDrag}
+                    >
+                      <ProductImage size="small" src={imageUrl} alt={product.name || 'Producto'} loading="eager" />
+                    </div>
+                    <div className="product-card-content">
+                      <div className="product-card-copy">
+                        <h3>{product.name || 'Producto'}</h3>
+                        <p>{product.shortDescription || product.description || 'Vista previa del catálogo'}</p>
+                      </div>
+                    </div>
+                    <div className="product-card-footer">
+                      <strong>{formatPrice(product.price)}</strong>
                     </div>
                   </div>
-                  <div className="product-card-footer">
-                    <strong>{formatPrice(product.price)}</strong>
-                  </div>
-                </div>
+                )}
               </div>
 
               <div className="image-adjust-controls">

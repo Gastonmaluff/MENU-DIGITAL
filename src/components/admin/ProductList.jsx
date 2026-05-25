@@ -160,6 +160,12 @@ function ProductForm({ product, products, categories, variantGroups, saving, onC
       />
       <ProductImageCardAdjuster
         product={form}
+        value={form.detailImageTransform}
+        variant="detail"
+        onChange={(detailImageTransform) => setForm({ ...form, detailImageTransform })}
+      />
+      <ProductImageCardAdjuster
+        product={form}
         value={form.imageTransform}
         onChange={(imageTransform) => setForm({ ...form, imageTransform })}
       />
