@@ -133,7 +133,35 @@ export default function BaristaPanel() {
   const error = categoriesError || productsError || productOptionsError;
 
   const addProduct = (product) => {
-    openNewModifierSheet(product);
+    setFeedback(null);
+    const cartKey = `base-${product.id}`;
+    setCartItems((current) => {
+      const existing = current.find((item) => item.cartKey === cartKey);
+      if (existing) {
+        return current.map((item) =>
+          item.cartKey === cartKey
+            ? {
+                ...item,
+                quantity: item.quantity + 1,
+                subtotal: (item.quantity + 1) * item.unitPrice,
+              }
+            : item,
+        );
+      }
+
+      return [
+        ...current,
+        createCartItem({
+          product,
+          category: activeCategoryName,
+          cartKey,
+          additionalOptions: [],
+          modifiers: [],
+          note: '',
+          acceptsModifiers: activeCategoryAcceptsModifiers,
+        }),
+      ];
+    });
   };
 
   const openNewModifierSheet = (product) => {
@@ -542,7 +570,16 @@ function ProductQuickCard({ product, onAdd, onCustomize }) {
           <small>Ajustar</small>
         </span>
       </button>
-      <button className="barista-add" type="button" onClick={onAdd} aria-label={`Agregar ${product.name}`}>
+      <button
+        className="barista-add"
+        type="button"
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onAdd();
+        }}
+        aria-label={`Agregar ${product.name}`}
+      >
         <Plus size={26} />
       </button>
     </article>
