@@ -7,6 +7,7 @@ import { productService } from '../../services/productService';
 import { formatFirebaseWriteError } from '../../utils/firebaseErrors';
 import { formatPrice } from '../../utils/format';
 import ImageUploader from './ImageUploader';
+import ProductImageCardAdjuster from './ProductImageCardAdjuster';
 import ProductThumbnail from './ProductThumbnail';
 
 const emptyProduct = {
@@ -156,6 +157,11 @@ function ProductForm({ product, products, categories, variantGroups, saving, onC
         onChange={(url) => updateImageField('imageUrl', url)}
         onUploadingChange={setUploadActive}
         onError={(error) => setImageUploadError(error.message)}
+      />
+      <ProductImageCardAdjuster
+        product={form}
+        value={form.imageTransform}
+        onChange={(imageTransform) => setForm({ ...form, imageTransform })}
       />
       <ImageUploader
         label="Imagen destacada opcional"

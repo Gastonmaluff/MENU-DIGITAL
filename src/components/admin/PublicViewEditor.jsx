@@ -27,6 +27,7 @@ import {
   productOptionIconMap,
 } from '../../utils/productOptions';
 import ImageUploader from './ImageUploader';
+import ProductImageCardAdjuster from './ProductImageCardAdjuster';
 import ProductThumbnail from './ProductThumbnail';
 
 const iconOptions = ['Coffee', 'Snowflake', 'Wheat', 'CakeSlice', 'Leaf', 'CupSoda'];
@@ -397,6 +398,11 @@ function ProductEditor({ product, productOptions, saving, nameInputRef, onOption
           onChange={(url) => updateImageField('imageUrl', url)}
           onUploadingChange={setUploadActive}
           onError={(error) => setImageUploadError(error.message)}
+        />
+        <ProductImageCardAdjuster
+          product={form}
+          value={form.imageTransform}
+          onChange={(imageTransform) => setForm({ ...form, imageTransform })}
         />
         <ImageUploader
           label="Imagen destacada opcional"

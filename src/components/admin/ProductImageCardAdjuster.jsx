@@ -1,0 +1,187 @@
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { resolveAssetUrl } from '../../utils/assets';
+import { formatPrice } from '../../utils/format';
+import {
+  defaultProductImageTransform,
+  getProductImageTransformStyle,
+  normalizeProductImageTransform,
+} from '../../utils/productImageTuning';
+import { getProductImageUrl } from '../../utils/productImages';
+import ProductImage from '../public/ProductImage';
+
+const stepTransform = (transform, changes) =>
+  normalizeProductImageTransform({
+    ...transform,
+    ...Object.fromEntries(
+      Object.entries(changes).map(([key, value]) => [key, Number(transform[key] || 0) + value]),
+    ),
+  });
+
+export default function ProductImageCardAdjuster({ product, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(normalizeProductImageTransform(value));
+  const dragRef = useRef(null);
+  const imageUrl = getProductImageUrl(product);
+  const canAdjust = Boolean(resolveAssetUrl(imageUrl));
+
+  useEffect(() => {
+    if (!open) setDraft(normalizeProductImageTransform(value));
+  }, [open, value]);
+
+  const updateDraft = (nextTransform) => {
+    setDraft(normalizeProductImageTransform(nextTransform));
+  };
+
+  const move = (offsetX, offsetY) => {
+    updateDraft(stepTransform(draft, { offsetX, offsetY }));
+  };
+
+  const reset = () => {
+    updateDraft(defaultProductImageTransform);
+  };
+
+  const startDrag = (event) => {
+    if (!canAdjust) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: draft.offsetX,
+      offsetY: draft.offsetY,
+    };
+  };
+
+  const drag = (event) => {
+    if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
+    updateDraft({
+      ...draft,
+      offsetX: dragRef.current.offsetX + event.clientX - dragRef.current.startX,
+      offsetY: dragRef.current.offsetY + event.clientY - dragRef.current.startY,
+    });
+  };
+
+  const stopDrag = (event) => {
+    if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
+  };
+
+  const save = () => {
+    onChange(normalizeProductImageTransform(draft));
+    setOpen(false);
+  };
+
+  return (
+    <div className="image-card-adjuster">
+      <button
+        className="admin-secondary-button image-card-adjuster-trigger"
+        type="button"
+        onClick={() => setOpen(true)}
+        disabled={!canAdjust}
+      >
+        <SlidersHorizontal size={17} /> Ajustar foto en la card
+      </button>
+      {!canAdjust && <small className="admin-warning-text">Cargá una imagen principal para ajustar su encuadre.</small>}
+
+      {open && (
+        <div className="image-adjust-modal-backdrop" role="presentation" onClick={() => setOpen(false)}>
+          <section className="image-adjust-modal" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+            <header className="image-adjust-header">
+              <div>
+                <span>Encuadre visual</span>
+                <h2>Ajustar foto en la card</h2>
+              </div>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar editor"><X size={20} /></button>
+            </header>
+
+            <div className="image-adjust-body">
+              <div className="image-adjust-preview-wrap">
+                <div
+                  className="product-card floating-product image-adjust-preview-card"
+                  style={getProductImageTransformStyle(draft)}
+                >
+                  <div
+                    className="product-card-image-area image-adjust-drag-area"
+                    onPointerDown={startDrag}
+                    onPointerMove={drag}
+                    onPointerUp={stopDrag}
+                    onPointerCancel={stopDrag}
+                  >
+                    <ProductImage size="small" src={imageUrl} alt={product.name || 'Producto'} loading="eager" />
+                  </div>
+                  <div className="product-card-content">
+                    <div className="product-card-copy">
+                      <h3>{product.name || 'Producto'}</h3>
+                      <p>{product.shortDescription || product.description || 'Vista previa del catálogo'}</p>
+                    </div>
+                  </div>
+                  <div className="product-card-footer">
+                    <strong>{formatPrice(product.price)}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div className="image-adjust-controls">
+                <label>
+                  Zoom / escala
+                  <input
+                    type="range"
+                    min="0.55"
+                    max="1.8"
+                    step="0.01"
+                    value={draft.scale}
+                    onChange={(event) => updateDraft({ ...draft, scale: event.target.value })}
+                  />
+                  <span>{Math.round(draft.scale * 100)}%</span>
+                </label>
+
+                <div className="image-adjust-nudge" aria-label="Mover imagen">
+                  <button type="button" onClick={() => move(0, -4)} aria-label="Mover arriba"><ArrowUp size={18} /></button>
+                  <button type="button" onClick={() => move(-4, 0)} aria-label="Mover izquierda"><ArrowLeft size={18} /></button>
+                  <button type="button" onClick={() => move(4, 0)} aria-label="Mover derecha"><ArrowRight size={18} /></button>
+                  <button type="button" onClick={() => move(0, 4)} aria-label="Mover abajo"><ArrowDown size={18} /></button>
+                </div>
+
+                <div className="image-adjust-axis">
+                  <label>
+                    Horizontal
+                    <input
+                      type="range"
+                      min="-120"
+                      max="120"
+                      step="1"
+                      value={draft.offsetX}
+                      onChange={(event) => updateDraft({ ...draft, offsetX: event.target.value })}
+                    />
+                    <span>{draft.offsetX}px</span>
+                  </label>
+                  <label>
+                    Vertical
+                    <input
+                      type="range"
+                      min="-120"
+                      max="120"
+                      step="1"
+                      value={draft.offsetY}
+                      onChange={(event) => updateDraft({ ...draft, offsetY: event.target.value })}
+                    />
+                    <span>{draft.offsetY}px</span>
+                  </label>
+                </div>
+
+                <button className="admin-secondary-button" type="button" onClick={reset}>
+                  <RotateCcw size={17} /> Resetear
+                </button>
+              </div>
+            </div>
+
+            <div className="image-adjust-actions">
+              <button className="admin-secondary-button" type="button" onClick={() => setOpen(false)}>Cancelar</button>
+              <button className="admin-primary-button" type="button" onClick={save}>Guardar ajuste</button>
+            </div>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
