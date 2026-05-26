@@ -31,7 +31,8 @@ export default function ProductImageCardAdjuster({
   const imageUrl = isDetail
     ? getProductFeaturedImageUrl(product) || getProductImageUrl(product)
     : getProductImageUrl(product);
-  const canAdjust = Boolean(resolveAssetUrl(imageUrl));
+  const resolvedImageUrl = resolveAssetUrl(imageUrl);
+  const canAdjust = Boolean(resolvedImageUrl);
   const buttonLabel = isDetail ? 'Ajustar foto en el detalle' : 'Ajustar foto en la card';
   const title = buttonLabel;
   const emptyMessage = isDetail
@@ -121,7 +122,15 @@ export default function ProductImageCardAdjuster({
                         onPointerUp={stopDrag}
                         onPointerCancel={stopDrag}
                       >
-                        <ProductImage size="large" src={imageUrl} alt={product.name || 'Producto'} loading="eager" />
+                        <img
+                          className="image-adjust-detail-image"
+                          src={resolvedImageUrl}
+                          alt={product.name || 'Producto'}
+                          draggable="false"
+                          style={{
+                            transform: `translate(${draft.offsetX}px, ${draft.offsetY}px) scale(${draft.scale})`,
+                          }}
+                        />
                       </div>
                       <div>
                         <span className="modal-kicker">Detalle del producto</span>

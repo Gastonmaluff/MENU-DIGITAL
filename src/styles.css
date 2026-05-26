@@ -3473,11 +3473,27 @@ textarea {
   text-align: center;
 }
 .image-adjust-preview-detail .modal-image-stage {
+  height: 235px;
   overflow: hidden;
   border-radius: 18px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
-.image-adjust-preview-detail .product-image-frame--large {
-  height: 235px;
+.image-adjust-detail-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 136%;
+  max-height: 148%;
+  object-fit: contain;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  filter: var(--product-shadow-hero);
+  pointer-events: none;
+  user-select: none;
+  transform-origin: center center;
 }
 .image-adjust-preview-detail h3 {
   margin: 5px 0;
