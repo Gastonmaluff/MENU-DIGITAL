@@ -30,7 +30,7 @@ export const ORDER_STATUSES = [
   'cancelado',
 ];
 
-export const PAYMENT_STATUSES = ['pendiente', 'pagado'];
+export const PAYMENT_STATUSES = ['pendiente', 'parcial', 'pagado'];
 export const PAYMENT_METHODS = [null, 'efectivo', 'tarjeta', 'transferencia', 'qr'];
 
 const ORDERS_COLLECTION = 'orders';
@@ -71,12 +71,78 @@ const normalizeStatus = (value, fallback = 'pendiente_pago') =>
         throw new Error(`Estado de pedido invalido: ${value}`);
       })();
 
-const normalizePaymentStatus = (value, fallback = 'pendiente') =>
-  PAYMENT_STATUSES.includes(value || fallback)
-    ? value || fallback
+const normalizePaymentStatus = (value, fallback = 'pendiente') => {
+  const normalizedAliases = {
+    pending: 'pendiente',
+    partial: 'parcial',
+    paid: 'pagado',
+  };
+  const normalized = normalizedAliases[value] || value || fallback;
+
+  return PAYMENT_STATUSES.includes(normalized)
+    ? normalized
     : (() => {
         throw new Error(`Estado de pago invalido: ${value}`);
       })();
+};
+
+const normalizeMoneyValue = (value) =>
+  Math.max(0, Math.round(Number(value || 0)));
+
+const normalizePartialPayment = (payment = {}) => {
+  const amount = normalizeMoneyValue(payment.amount);
+  if (amount <= 0) return null;
+
+  return {
+    method: normalizePaymentMethod(payment.method || payment.paymentMethod) || 'efectivo',
+    amount,
+    createdAt: payment.createdAt || new Date().toISOString(),
+  };
+};
+
+const normalizePartialPayments = (value) =>
+  Array.isArray(value) ? value.map(normalizePartialPayment).filter(Boolean) : [];
+
+const getOrderTotalAmount = (order = {}) =>
+  normalizeMoneyValue(order.totalAmount ?? order.total ?? 0);
+
+const getPaymentState = (order = {}) => {
+  const totalAmount = getOrderTotalAmount(order);
+  const partialPayments = normalizePartialPayments(order.partialPayments);
+  const paidAmount = normalizeMoneyValue(
+    order.paidAmount ?? partialPayments.reduce((sum, payment) => sum + payment.amount, 0),
+  );
+  const pendingAmount = normalizeMoneyValue(
+    order.pendingAmount ?? Math.max(0, totalAmount - paidAmount),
+  );
+  const paymentStatus = pendingAmount <= 0
+    ? 'pagado'
+    : paidAmount > 0
+      ? 'parcial'
+      : normalizePaymentStatus(order.paymentStatus, 'pendiente');
+
+  return {
+    totalAmount,
+    paidAmount,
+    pendingAmount,
+    partialPayments,
+    paymentStatus,
+  };
+};
+
+const assertPartialPaymentAmount = (amount, pendingAmount) => {
+  const normalizedAmount = normalizeMoneyValue(amount);
+
+  if (normalizedAmount <= 0) {
+    throw new Error('El monto a cobrar debe ser mayor que 0.');
+  }
+
+  if (normalizedAmount > pendingAmount) {
+    throw new Error('El monto a cobrar no puede superar el saldo pendiente.');
+  }
+
+  return normalizedAmount;
+};
 
 export const getOrderDateId = (date = new Date()) => {
   const year = date.getFullYear();
@@ -122,6 +188,14 @@ export const normalizeOrderPayload = (payload = {}) => {
     payload.paymentStatus,
     status === 'pagado' ? 'pagado' : 'pendiente',
   );
+  const partialPayments = normalizePartialPayments(payload.partialPayments);
+  const partialPaidAmount = partialPayments.reduce((sum, payment) => sum + payment.amount, 0);
+  const paidAmount = normalizeMoneyValue(
+    payload.paidAmount ?? (paymentStatus === 'pagado' ? total : partialPaidAmount),
+  );
+  const pendingAmount = normalizeMoneyValue(
+    payload.pendingAmount ?? Math.max(0, total - paidAmount),
+  );
 
   return {
     orderNumber: payload.orderNumber || '',
@@ -130,6 +204,10 @@ export const normalizeOrderPayload = (payload = {}) => {
     status,
     items,
     total,
+    totalAmount: normalizeMoneyValue(payload.totalAmount ?? total),
+    paidAmount,
+    pendingAmount,
+    partialPayments,
     paymentStatus,
     paymentMethod: normalizePaymentMethod(payload.paymentMethod),
     note: payload.note || '',
@@ -151,6 +229,10 @@ const normalizeOrderUpdatePayload = (payload = {}) => {
   if ('status' in update) update.status = normalizeStatus(update.status, null);
   if ('paymentStatus' in update) update.paymentStatus = normalizePaymentStatus(update.paymentStatus, null);
   if ('paymentMethod' in update) update.paymentMethod = normalizePaymentMethod(update.paymentMethod);
+  if ('partialPayments' in update) update.partialPayments = normalizePartialPayments(update.partialPayments);
+  if ('totalAmount' in update) update.totalAmount = normalizeMoneyValue(update.totalAmount);
+  if ('paidAmount' in update) update.paidAmount = normalizeMoneyValue(update.paidAmount);
+  if ('pendingAmount' in update) update.pendingAmount = normalizeMoneyValue(update.pendingAmount);
   if ('customerName' in update || 'orderName' in update) {
     update.customerName = String(update.customerName || update.orderName || '').trim();
     delete update.orderName;
@@ -238,12 +320,101 @@ export const orderService = {
   updateStatus: (id, status) =>
     orderService.update(id, { status }),
 
-  updatePayment: (id, { paymentStatus = 'pagado', paymentMethod = null } = {}) =>
-    orderService.update(id, {
-      paymentStatus,
-      paymentMethod,
-      ...(paymentStatus === 'pagado' ? { status: 'pagado', paidAt: serverTimestamp() } : {}),
-    }),
+  updatePayment: async (id, { paymentStatus = 'pagado', paymentMethod = null } = {}) => {
+    const normalizedStatus = normalizePaymentStatus(paymentStatus);
+    const normalizedMethod = normalizePaymentMethod(paymentMethod) || 'efectivo';
+
+    if (normalizedStatus !== 'pagado') {
+      return orderService.update(id, {
+        paymentStatus: normalizedStatus,
+        paymentMethod: normalizedMethod,
+      });
+    }
+
+    const database = requireOrderDb();
+
+    return runAuthenticatedOrderWrite(async () => {
+      const orderRef = doc(database, ORDERS_COLLECTION, id);
+
+      return runTransaction(database, async (transaction) => {
+        const snapshot = await transaction.get(orderRef);
+        if (!snapshot.exists()) throw new Error('Pedido no encontrado.');
+
+        const order = snapshot.data();
+        const paymentState = getPaymentState(order);
+        const remainingAmount = normalizeMoneyValue(paymentState.totalAmount - paymentState.paidAmount);
+        const partialPayments = [...paymentState.partialPayments];
+
+        if (partialPayments.length > 0 && remainingAmount > 0) {
+          partialPayments.push({
+            method: normalizedMethod,
+            amount: remainingAmount,
+            createdAt: new Date().toISOString(),
+          });
+        }
+
+        transaction.set(
+          orderRef,
+          {
+            totalAmount: paymentState.totalAmount,
+            paidAmount: paymentState.totalAmount,
+            pendingAmount: 0,
+            partialPayments,
+            paymentStatus: 'pagado',
+            paymentMethod: normalizedMethod,
+            status: 'pagado',
+            paidAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true },
+        );
+      });
+    }, `update payment ${id}`);
+  },
+
+  registerPartialPayment: async (id, { amount, method } = {}) => {
+    const normalizedMethod = normalizePaymentMethod(method) || 'efectivo';
+    const database = requireOrderDb();
+
+    return runAuthenticatedOrderWrite(async () => {
+      const orderRef = doc(database, ORDERS_COLLECTION, id);
+
+      return runTransaction(database, async (transaction) => {
+        const snapshot = await transaction.get(orderRef);
+        if (!snapshot.exists()) throw new Error('Pedido no encontrado.');
+
+        const order = snapshot.data();
+        const paymentState = getPaymentState(order);
+        const paymentAmount = assertPartialPaymentAmount(amount, paymentState.pendingAmount);
+        const partialPayments = [
+          ...paymentState.partialPayments,
+          {
+            method: normalizedMethod,
+            amount: paymentAmount,
+            createdAt: new Date().toISOString(),
+          },
+        ];
+        const paidAmount = normalizeMoneyValue(paymentState.paidAmount + paymentAmount);
+        const pendingAmount = normalizeMoneyValue(Math.max(0, paymentState.totalAmount - paidAmount));
+        const isFullyPaid = pendingAmount <= 0;
+
+        transaction.set(
+          orderRef,
+          {
+            totalAmount: paymentState.totalAmount,
+            paidAmount: isFullyPaid ? paymentState.totalAmount : paidAmount,
+            pendingAmount: isFullyPaid ? 0 : pendingAmount,
+            partialPayments,
+            paymentStatus: isFullyPaid ? 'pagado' : 'parcial',
+            paymentMethod: isFullyPaid ? normalizedMethod : order.paymentMethod || null,
+            ...(isFullyPaid ? { status: 'pagado', paidAt: serverTimestamp() } : {}),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true },
+        );
+      });
+    }, `register partial payment ${id}`);
+  },
 
   cancel: (id) =>
     orderService.update(id, {

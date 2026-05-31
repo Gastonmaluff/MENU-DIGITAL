@@ -1988,10 +1988,33 @@ button { cursor: pointer; }
   font-size: 2rem;
   line-height: 0.95;
 }
-.cashier-order-card header > strong {
+.cashier-order-card header > strong,
+.cashier-order-total > strong {
   color: #b87934;
   font-size: 1.5rem;
   white-space: nowrap;
+}
+.cashier-order-total {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.cashier-split-button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(184, 121, 52, 0.2);
+  border-radius: 999px;
+  background: rgba(184, 121, 52, 0.1);
+  color: #8b541d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cashier-split-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .cashier-order-card header b {
   width: fit-content;
@@ -2015,6 +2038,25 @@ button { cursor: pointer; }
   border-radius: 14px;
   background: #fbf7f2;
   padding: 10px 12px;
+}
+.cashier-partial-status {
+  border: 1px solid rgba(184, 121, 52, 0.16);
+  border-radius: 14px;
+  background: rgba(184, 121, 52, 0.08);
+  color: #5d4634;
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 10px;
+}
+.cashier-partial-status strong,
+.cashier-partial-status span {
+  font-size: 0.88rem;
+}
+.cashier-partial-status small {
+  grid-column: 1 / -1;
+  color: #8b541d;
+  font-weight: 800;
 }
 .cashier-items {
   display: grid;
@@ -2121,6 +2163,141 @@ button { cursor: pointer; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.cashier-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(30, 23, 18, 0.46);
+  backdrop-filter: blur(8px);
+  padding: 18px;
+  display: grid;
+  place-items: center;
+}
+.cashier-partial-modal {
+  width: min(100%, 460px);
+  border: 1px solid rgba(90, 60, 40, 0.12);
+  border-radius: 22px;
+  background: #fffaf3;
+  color: #1e1712;
+  box-shadow: 0 24px 70px rgba(30, 23, 18, 0.26);
+  padding: 16px;
+  display: grid;
+  gap: 14px;
+}
+.cashier-partial-modal header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cashier-partial-modal header span {
+  color: #8b541d;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cashier-partial-modal h2 {
+  margin: 3px 0 0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.8rem;
+  line-height: 0.95;
+}
+.cashier-partial-modal header button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(90, 60, 40, 0.12);
+  border-radius: 999px;
+  background: #fbf7f2;
+  color: #5d4634;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.cashier-partial-totals {
+  display: grid;
+  gap: 8px;
+}
+.cashier-partial-totals div {
+  border-radius: 14px;
+  background: #fbf7f2;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cashier-partial-totals span,
+.cashier-partial-input span {
+  color: #7a6658;
+  font-size: 0.82rem;
+  font-weight: 850;
+}
+.cashier-partial-totals strong {
+  color: #b87934;
+  white-space: nowrap;
+}
+.cashier-partial-input {
+  display: grid;
+  gap: 7px;
+}
+.cashier-partial-input input {
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid rgba(90, 60, 40, 0.16);
+  border-radius: 15px;
+  background: #fff;
+  color: #1e1712;
+  padding: 10px 13px;
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+.cashier-partial-methods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cashier-partial-methods button,
+.cashier-partial-modal footer button {
+  min-height: 44px;
+  border: 1px solid rgba(90, 60, 40, 0.12);
+  border-radius: 14px;
+  background: #fbf7f2;
+  color: #1e1712;
+  padding: 10px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 900;
+}
+.cashier-partial-methods button.is-active {
+  background: #1e1712;
+  border-color: #1e1712;
+  color: #fff8ef;
+}
+.cashier-partial-error {
+  margin: 0;
+  border-radius: 14px;
+  background: rgba(154, 46, 27, 0.09);
+  color: #9a2e1b;
+  padding: 10px 12px;
+  font-weight: 850;
+}
+.cashier-partial-modal footer {
+  display: grid;
+  grid-template-columns: 0.9fr 1.25fr;
+  gap: 9px;
+}
+.cashier-partial-submit {
+  background: #b87934 !important;
+  border-color: #b87934 !important;
+  color: #fff8ef !important;
+}
+.cashier-partial-modal button:disabled,
+.cashier-partial-input input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .admin-public-screen {
