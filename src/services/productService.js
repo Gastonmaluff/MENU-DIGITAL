@@ -1,6 +1,7 @@
 import { createDocument, deleteDocument, listCollection, updateDocument } from './firestoreService';
 import { getProductFeaturedImageUrl, getProductImageUrl } from '../utils/productImages';
 import { normalizeProductImageTransform } from '../utils/productImageTuning';
+import { normalizeProductDetailImageTransform } from '../utils/productDetailImageTuning';
 import { getLegacyOptionIds } from '../utils/productOptions';
 
 const cleanArray = (value) => {
@@ -41,7 +42,7 @@ export const normalizeProductPayload = (payload) => {
     imageUrl: getProductImageUrl(payload),
     featuredImageUrl: getProductFeaturedImageUrl(payload),
     imageTransform: normalizeProductImageTransform(payload.imageTransform),
-    detailImageTransform: normalizeProductImageTransform(payload.detailImageTransform),
+    detailImageTransform: normalizeProductDetailImageTransform(payload.detailImageTransform),
     price: Number(payload.price || 0),
     sortOrder: Number(payload.sortOrder || 0),
     tags: cleanArray(payload.tags),

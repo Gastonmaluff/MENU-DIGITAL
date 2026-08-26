@@ -1055,15 +1055,14 @@ button { cursor: pointer; }
   position: relative;
   isolation: isolate;
   min-width: 0;
+  height: 330px;
   display: grid;
   place-items: center;
+  overflow: hidden;
+  border-radius: calc(var(--radius-card) - 12px);
   background: transparent;
   border: 0;
   box-shadow: none;
-}
-.modal-image-stage[style*='--product-image-scale'] {
-  overflow: hidden;
-  border-radius: calc(var(--radius-card) - 12px);
 }
 .modal-image-stage::after {
   content: '';
@@ -1079,19 +1078,29 @@ button { cursor: pointer; }
   transform: translateX(-50%);
   pointer-events: none;
 }
-.modal-image-stage .product-image {
+.product-detail-image-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  pointer-events: none;
+}
+.product-detail-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: center center;
+  transition: opacity 120ms ease;
+  user-select: none;
+  pointer-events: none;
+}
+.modal-image-stage .product-detail-image {
   position: relative;
   z-index: 1;
   filter: none;
-}
-.modal-image-stage[style*='--product-image-scale'] .product-image {
-  transform:
-    translate(
-      var(--product-image-x, 0),
-      var(--product-image-y, 0)
-    )
-    scale(var(--product-image-scale, 1));
-  transform-origin: center center;
 }
 .modal-kicker,
 .admin-page-header span {
@@ -3683,23 +3692,6 @@ textarea {
   border: 0;
   box-shadow: none;
 }
-.image-adjust-detail-image {
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: 136%;
-  max-height: 148%;
-  object-fit: contain;
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  filter: none;
-  pointer-events: none;
-  position: relative;
-  z-index: 1;
-  user-select: none;
-  transform-origin: center center;
-}
 .image-adjust-preview-detail h3 {
   margin: 5px 0;
   font-size: 2rem;
@@ -3990,6 +3982,7 @@ textarea {
     grid-template-columns: 1fr;
   }
   .featured-product { text-align: center; }
+  .product-modal .modal-image-stage { height: min(280px, 38svh); }
   .featured-copy { justify-items: center; }
   .featured-visual { min-height: 230px; }
   .product-grid { grid-template-columns: repeat(2, 1fr); }

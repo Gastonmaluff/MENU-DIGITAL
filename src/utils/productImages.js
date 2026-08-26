@@ -1,4 +1,5 @@
 import { normalizeProductImageTransform } from './productImageTuning';
+import { normalizeProductDetailImageTransform } from './productDetailImageTuning';
 
 const imageAliases = ['imageUrl', 'image', 'imageSrc', 'photoUrl', 'photo', 'img', 'thumbnail', 'demoImage'];
 const featuredImageAliases = ['featuredImageUrl', 'featuredImage', 'heroImageUrl', 'heroImage', 'coverImageUrl'];
@@ -15,5 +16,5 @@ export const normalizeProductImageFields = (product) => ({
   imageUrl: getProductImageUrl(product),
   featuredImageUrl: getProductFeaturedImageUrl(product),
   imageTransform: normalizeProductImageTransform(product?.imageTransform),
-  detailImageTransform: normalizeProductImageTransform(product?.detailImageTransform),
+  detailImageTransform: normalizeProductDetailImageTransform(product?.detailImageTransform),
 });

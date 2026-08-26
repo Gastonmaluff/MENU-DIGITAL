@@ -3,16 +3,21 @@ import { useEffect, useRef, useState } from 'react';
 import { resolveAssetUrl } from '../../utils/assets';
 import { formatPrice } from '../../utils/format';
 import {
+  defaultProductDetailImageTransform,
+  normalizeProductDetailImageTransform,
+} from '../../utils/productDetailImageTuning';
+import {
   defaultProductImageTransform,
   getProductImageTransformStyle,
   normalizeProductImageTransform,
   productImageTransformLimits,
 } from '../../utils/productImageTuning';
 import { getProductFeaturedImageUrl, getProductImageUrl } from '../../utils/productImages';
+import ProductDetailImage from '../public/ProductDetailImage';
 import ProductImage from '../public/ProductImage';
 
-const stepTransform = (transform, changes) =>
-  normalizeProductImageTransform({
+const stepTransform = (transform, changes, normalizeTransform) =>
+  normalizeTransform({
     ...transform,
     ...Object.fromEntries(
       Object.entries(changes).map(([key, value]) => [key, Number(transform[key] || 0) + value]),
@@ -26,17 +31,19 @@ export default function ProductImageCardAdjuster({
   onSave,
   variant = 'card',
 }) {
+  const isDetail = variant === 'detail';
+  const normalizeTransform = isDetail
+    ? normalizeProductDetailImageTransform
+    : normalizeProductImageTransform;
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(normalizeProductImageTransform(value));
+  const [draft, setDraft] = useState(() => normalizeTransform(value));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const dragRef = useRef(null);
-  const isDetail = variant === 'detail';
   const imageUrl = isDetail
     ? getProductFeaturedImageUrl(product) || getProductImageUrl(product)
     : getProductImageUrl(product);
-  const resolvedImageUrl = resolveAssetUrl(imageUrl);
-  const canAdjust = Boolean(resolvedImageUrl);
+  const canAdjust = Boolean(resolveAssetUrl(imageUrl));
   const buttonLabel = isDetail ? 'Ajustar foto en el detalle' : 'Ajustar foto en la card';
   const title = buttonLabel;
   const emptyMessage = isDetail
@@ -44,19 +51,19 @@ export default function ProductImageCardAdjuster({
     : 'Cargá una imagen principal para ajustar su encuadre.';
 
   useEffect(() => {
-    if (!open) setDraft(normalizeProductImageTransform(value));
-  }, [open, value]);
+    if (!open) setDraft(normalizeTransform(value));
+  }, [open, normalizeTransform, value]);
 
   const updateDraft = (nextTransform) => {
-    setDraft(normalizeProductImageTransform(nextTransform));
+    setDraft(normalizeTransform(nextTransform));
   };
 
   const move = (offsetX, offsetY) => {
-    updateDraft(stepTransform(draft, { offsetX, offsetY }));
+    updateDraft(stepTransform(draft, { offsetX, offsetY }, normalizeTransform));
   };
 
   const reset = () => {
-    updateDraft(defaultProductImageTransform);
+    updateDraft(isDetail ? defaultProductDetailImageTransform : defaultProductImageTransform);
   };
 
   const startDrag = (event) => {
@@ -90,7 +97,7 @@ export default function ProductImageCardAdjuster({
   };
 
   const save = async () => {
-    const normalizedDraft = normalizeProductImageTransform(draft);
+    const normalizedDraft = normalizeTransform(draft);
     setSaving(true);
     setSaveError('');
     try {
@@ -135,20 +142,15 @@ export default function ProductImageCardAdjuster({
                     <div className="modal-hero">
                       <div
                         className="modal-image-stage image-adjust-drag-area"
-                        style={getProductImageTransformStyle(draft)}
                         onPointerDown={startDrag}
                         onPointerMove={drag}
                         onPointerUp={stopDrag}
                         onPointerCancel={stopDrag}
                       >
-                        <img
-                          className="image-adjust-detail-image"
-                          src={resolvedImageUrl}
+                        <ProductDetailImage
+                          src={imageUrl}
                           alt={product.name || 'Producto'}
-                          draggable="false"
-                          style={{
-                            transform: `translate(${draft.offsetX}px, ${draft.offsetY}px) scale(${draft.scale})`,
-                          }}
+                          transform={draft}
                         />
                       </div>
                       <div>
