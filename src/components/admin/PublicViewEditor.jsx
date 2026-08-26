@@ -301,6 +301,7 @@ export default function PublicViewEditor() {
           {editingProduct && (
             <div id="product-form" ref={productFormRef} className="product-form-anchor">
               <ProductEditor
+                key={editingProduct.id || 'new-product'}
                 product={editingProduct}
                 productOptions={productOptions}
                 saving={saving}

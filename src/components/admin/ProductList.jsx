@@ -81,6 +81,7 @@ export default function ProductList() {
       {feedback && <div className="admin-feedback">{feedback}</div>}
       {editing && (
         <ProductForm
+          key={editing.id || 'new-product'}
           product={editing}
           products={products}
           categories={categories}
