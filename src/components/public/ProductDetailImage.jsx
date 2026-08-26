@@ -143,7 +143,6 @@ export default function ProductDetailImage({
           alt={alt}
           loading={loading}
           decoding="async"
-          crossOrigin="anonymous"
           draggable="false"
           style={imageStyle}
           onLoad={handleLoad}

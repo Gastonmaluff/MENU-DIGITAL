@@ -12,7 +12,7 @@ import {
   normalizeProductImageTransform,
   productImageTransformLimits,
 } from '../../utils/productImageTuning';
-import { getProductFeaturedImageUrl, getProductImageUrl } from '../../utils/productImages';
+import { getProductImageUrl } from '../../utils/productImages';
 import ProductDetailImage from '../public/ProductDetailImage';
 import ProductImage from '../public/ProductImage';
 
@@ -40,14 +40,12 @@ export default function ProductImageCardAdjuster({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const dragRef = useRef(null);
-  const imageUrl = isDetail
-    ? getProductFeaturedImageUrl(product) || getProductImageUrl(product)
-    : getProductImageUrl(product);
+  const imageUrl = getProductImageUrl(product);
   const canAdjust = Boolean(resolveAssetUrl(imageUrl));
   const buttonLabel = isDetail ? 'Ajustar foto en el detalle' : 'Ajustar foto en la card';
   const title = buttonLabel;
   const emptyMessage = isDetail
-    ? 'Cargá una imagen principal o destacada para ajustar su encuadre.'
+    ? 'Cargá una imagen principal para ajustar su encuadre.'
     : 'Cargá una imagen principal para ajustar su encuadre.';
 
   useEffect(() => {

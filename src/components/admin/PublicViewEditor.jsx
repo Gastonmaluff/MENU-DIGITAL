@@ -424,7 +424,7 @@ function ProductEditor({ product, productOptions, saving, nameInputRef, onImageT
             : undefined}
         />
         <ImageUploader
-          label="Imagen destacada opcional"
+          label="Imagen destacada opcional (solo portada)"
           value={form.featuredImageUrl}
           onChange={(url) => updateImageField('featuredImageUrl', url)}
           onUploadingChange={setUploadActive}

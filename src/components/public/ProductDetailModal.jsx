@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { formatPrice } from '../../utils/format';
-import { getProductFeaturedImageUrl, getProductImageUrl } from '../../utils/productImages';
+import { getProductImageUrl } from '../../utils/productImages';
 import ProductDetailImage from './ProductDetailImage';
 import ProductOptionIcons from './ProductOptionIcons';
 import SuggestedProducts from './SuggestedProducts';
@@ -17,7 +17,7 @@ export default function ProductDetailModal({ product, products, productOptions, 
         <div className="modal-hero">
           <div className="modal-image-stage">
             <ProductDetailImage
-              src={getProductFeaturedImageUrl(product) || getProductImageUrl(product)}
+              src={getProductImageUrl(product)}
               alt={product.name}
               transform={product.detailImageTransform}
             />
