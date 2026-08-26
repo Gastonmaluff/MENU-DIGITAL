@@ -49,6 +49,12 @@ export const defaultProductImageTransform = {
   offsetY: 0,
 };
 
+export const productImageTransformLimits = {
+  scale: { min: 0.25, max: 3 },
+  offsetX: { min: -240, max: 240 },
+  offsetY: { min: -240, max: 240 },
+};
+
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 const toNumber = (value, fallback = 0) => {
@@ -57,9 +63,21 @@ const toNumber = (value, fallback = 0) => {
 };
 
 export const normalizeProductImageTransform = (transform = {}) => ({
-  scale: clamp(toNumber(transform.scale, defaultProductImageTransform.scale), 0.55, 1.8),
-  offsetX: clamp(toNumber(transform.offsetX, defaultProductImageTransform.offsetX), -120, 120),
-  offsetY: clamp(toNumber(transform.offsetY, defaultProductImageTransform.offsetY), -120, 120),
+  scale: clamp(
+    toNumber(transform.scale, defaultProductImageTransform.scale),
+    productImageTransformLimits.scale.min,
+    productImageTransformLimits.scale.max,
+  ),
+  offsetX: clamp(
+    toNumber(transform.offsetX, defaultProductImageTransform.offsetX),
+    productImageTransformLimits.offsetX.min,
+    productImageTransformLimits.offsetX.max,
+  ),
+  offsetY: clamp(
+    toNumber(transform.offsetY, defaultProductImageTransform.offsetY),
+    productImageTransformLimits.offsetY.min,
+    productImageTransformLimits.offsetY.max,
+  ),
 });
 
 export const hasCustomProductImageTransform = (transform = {}) => {

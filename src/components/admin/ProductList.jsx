@@ -63,6 +63,11 @@ export default function ProductList() {
     }
   };
 
+  const saveImageTransform = async (productId, field, transform) => {
+    await productService.updateImageTransform(productId, field, transform);
+    setFeedback('Ajuste de imagen guardado.');
+  };
+
   return (
     <div className="admin-page">
       <div className="admin-page-header">
@@ -81,6 +86,7 @@ export default function ProductList() {
           categories={categories}
           variantGroups={variantGroups}
           saving={saving}
+          onImageTransformSave={saveImageTransform}
           onCancel={() => setEditing(null)}
           onSave={save}
         />
@@ -106,7 +112,7 @@ export default function ProductList() {
   );
 }
 
-function ProductForm({ product, products, categories, variantGroups, saving, onCancel, onSave }) {
+function ProductForm({ product, products, categories, variantGroups, saving, onImageTransformSave, onCancel, onSave }) {
   const [pendingUploads, setPendingUploads] = useState(0);
   const [imageUploadError, setImageUploadError] = useState('');
   const [form, setForm] = useState({
@@ -162,12 +168,18 @@ function ProductForm({ product, products, categories, variantGroups, saving, onC
         product={form}
         value={form.detailImageTransform}
         variant="detail"
-        onChange={(detailImageTransform) => setForm({ ...form, detailImageTransform })}
+        onChange={(detailImageTransform) => setForm((current) => ({ ...current, detailImageTransform }))}
+        onSave={form.id
+          ? (detailImageTransform) => onImageTransformSave(form.id, 'detailImageTransform', detailImageTransform)
+          : undefined}
       />
       <ProductImageCardAdjuster
         product={form}
         value={form.imageTransform}
-        onChange={(imageTransform) => setForm({ ...form, imageTransform })}
+        onChange={(imageTransform) => setForm((current) => ({ ...current, imageTransform }))}
+        onSave={form.id
+          ? (imageTransform) => onImageTransformSave(form.id, 'imageTransform', imageTransform)
+          : undefined}
       />
       <ImageUploader
         label="Imagen destacada opcional"

@@ -6,6 +6,7 @@ import {
   defaultProductImageTransform,
   getProductImageTransformStyle,
   normalizeProductImageTransform,
+  productImageTransformLimits,
 } from '../../utils/productImageTuning';
 import { getProductFeaturedImageUrl, getProductImageUrl } from '../../utils/productImages';
 import ProductImage from '../public/ProductImage';
@@ -22,10 +23,13 @@ export default function ProductImageCardAdjuster({
   product,
   value,
   onChange,
+  onSave,
   variant = 'card',
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(normalizeProductImageTransform(value));
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const dragRef = useRef(null);
   const isDetail = variant === 'detail';
   const imageUrl = isDetail
@@ -80,9 +84,24 @@ export default function ProductImageCardAdjuster({
     if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
   };
 
-  const save = () => {
-    onChange(normalizeProductImageTransform(draft));
-    setOpen(false);
+  const openEditor = () => {
+    setSaveError('');
+    setOpen(true);
+  };
+
+  const save = async () => {
+    const normalizedDraft = normalizeProductImageTransform(draft);
+    setSaving(true);
+    setSaveError('');
+    try {
+      if (onSave) await onSave(normalizedDraft);
+      onChange(normalizedDraft);
+      setOpen(false);
+    } catch (error) {
+      setSaveError(error.message || 'No se pudo guardar el ajuste. Intentá nuevamente.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -90,7 +109,7 @@ export default function ProductImageCardAdjuster({
       <button
         className="admin-secondary-button image-card-adjuster-trigger"
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={openEditor}
         disabled={!canAdjust}
       >
         <SlidersHorizontal size={17} /> {buttonLabel}
@@ -172,8 +191,8 @@ export default function ProductImageCardAdjuster({
                   Zoom / escala
                   <input
                     type="range"
-                    min="0.55"
-                    max="1.8"
+                    min={productImageTransformLimits.scale.min}
+                    max={productImageTransformLimits.scale.max}
                     step="0.01"
                     value={draft.scale}
                     onChange={(event) => updateDraft({ ...draft, scale: event.target.value })}
@@ -193,8 +212,8 @@ export default function ProductImageCardAdjuster({
                     Horizontal
                     <input
                       type="range"
-                      min="-120"
-                      max="120"
+                      min={productImageTransformLimits.offsetX.min}
+                      max={productImageTransformLimits.offsetX.max}
                       step="1"
                       value={draft.offsetX}
                       onChange={(event) => updateDraft({ ...draft, offsetX: event.target.value })}
@@ -205,8 +224,8 @@ export default function ProductImageCardAdjuster({
                     Vertical
                     <input
                       type="range"
-                      min="-120"
-                      max="120"
+                      min={productImageTransformLimits.offsetY.min}
+                      max={productImageTransformLimits.offsetY.max}
                       step="1"
                       value={draft.offsetY}
                       onChange={(event) => updateDraft({ ...draft, offsetY: event.target.value })}
@@ -222,8 +241,11 @@ export default function ProductImageCardAdjuster({
             </div>
 
             <div className="image-adjust-actions">
-              <button className="admin-secondary-button" type="button" onClick={() => setOpen(false)}>Cancelar</button>
-              <button className="admin-primary-button" type="button" onClick={save}>Guardar ajuste</button>
+              {saveError && <small className="admin-error-text" role="alert">{saveError}</small>}
+              <button className="admin-secondary-button" type="button" onClick={() => setOpen(false)} disabled={saving}>Cancelar</button>
+              <button className="admin-primary-button" type="button" onClick={save} disabled={saving}>
+                {saving ? 'Guardando...' : onSave ? 'Guardar ajuste' : 'Aplicar ajuste'}
+              </button>
             </div>
           </section>
         </div>

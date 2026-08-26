@@ -136,6 +136,11 @@ export default function PublicViewEditor() {
     }
   };
 
+  const saveImageTransform = async (productId, field, transform) => {
+    await productService.updateImageTransform(productId, field, transform);
+    setFeedback('Ajuste de imagen guardado. La vista pública se actualizará automáticamente.');
+  };
+
   const removeCategory = async (category) => {
     if (!confirm(`Eliminar categoría "${category.name}"?`)) return;
     setFeedback('');
@@ -299,6 +304,7 @@ export default function PublicViewEditor() {
                 product={editingProduct}
                 productOptions={productOptions}
                 saving={saving}
+                onImageTransformSave={saveImageTransform}
                 nameInputRef={productNameInputRef}
                 onOptionsReload={reloadProductOptions}
                 onOptionSaved={updateProductOptionLocally}
@@ -345,7 +351,7 @@ function CategoryEditor({ category, saving, onCancel, onSave }) {
   );
 }
 
-function ProductEditor({ product, productOptions, saving, nameInputRef, onOptionsReload, onOptionSaved, onCancel, onSave }) {
+function ProductEditor({ product, productOptions, saving, nameInputRef, onImageTransformSave, onOptionsReload, onOptionSaved, onCancel, onSave }) {
   const [pendingUploads, setPendingUploads] = useState(0);
   const [imageUploadError, setImageUploadError] = useState('');
   const [form, setForm] = useState({
@@ -403,12 +409,18 @@ function ProductEditor({ product, productOptions, saving, nameInputRef, onOption
           product={form}
           value={form.detailImageTransform}
           variant="detail"
-          onChange={(detailImageTransform) => setForm({ ...form, detailImageTransform })}
+          onChange={(detailImageTransform) => setForm((current) => ({ ...current, detailImageTransform }))}
+          onSave={form.id
+            ? (detailImageTransform) => onImageTransformSave(form.id, 'detailImageTransform', detailImageTransform)
+            : undefined}
         />
         <ProductImageCardAdjuster
           product={form}
           value={form.imageTransform}
-          onChange={(imageTransform) => setForm({ ...form, imageTransform })}
+          onChange={(imageTransform) => setForm((current) => ({ ...current, imageTransform }))}
+          onSave={form.id
+            ? (imageTransform) => onImageTransformSave(form.id, 'imageTransform', imageTransform)
+            : undefined}
         />
         <ImageUploader
           label="Imagen destacada opcional"

@@ -26,6 +26,7 @@ const imageFieldAliases = [
   'coverImageUrl',
 ];
 const legacyOptionFieldAliases = ['visualOptions', 'optionFlags'];
+const imageTransformFields = new Set(['imageTransform', 'detailImageTransform']);
 
 const stripImageAliases = (payload) =>
   Object.fromEntries(
@@ -56,5 +57,13 @@ export const productService = {
   list: () => listCollection('products'),
   create: (payload) => createDocument('products', normalizeProductPayload(payload)),
   update: (id, payload) => updateDocument('products', id, normalizeProductPayload(payload)),
+  updateImageTransform: (id, field, transform) => {
+    if (!imageTransformFields.has(field)) {
+      throw new Error('El tipo de ajuste de imagen no es válido.');
+    }
+    return updateDocument('products', id, {
+      [field]: normalizeProductImageTransform(transform),
+    });
+  },
   remove: (id) => deleteDocument('products', id),
 };
