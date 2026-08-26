@@ -7,7 +7,7 @@ import {
   normalizeProductDetailImageTransform,
 } from '../../utils/productDetailImageTuning';
 import {
-  defaultProductImageTransform,
+  getProductImageTransformForPlacement,
   getProductImageTransformStyle,
   normalizeProductImageTransform,
   productImageTransformLimits,
@@ -35,8 +35,11 @@ export default function ProductImageCardAdjuster({
   const normalizeTransform = isDetail
     ? normalizeProductDetailImageTransform
     : normalizeProductImageTransform;
+  const initialTransform = isDetail
+    ? normalizeProductDetailImageTransform(value)
+    : getProductImageTransformForPlacement(product, value, 'card');
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(() => normalizeTransform(value));
+  const [draft, setDraft] = useState(() => initialTransform);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const dragRef = useRef(null);
@@ -49,8 +52,12 @@ export default function ProductImageCardAdjuster({
     : 'Cargá una imagen principal para ajustar su encuadre.';
 
   useEffect(() => {
-    if (!open) setDraft(normalizeTransform(value));
-  }, [open, normalizeTransform, value]);
+    if (!open) {
+      setDraft(isDetail
+        ? normalizeProductDetailImageTransform(value)
+        : getProductImageTransformForPlacement(product, value, 'card'));
+    }
+  }, [open, isDetail, product, value]);
 
   const updateDraft = (nextTransform) => {
     setDraft(normalizeTransform(nextTransform));
@@ -61,7 +68,9 @@ export default function ProductImageCardAdjuster({
   };
 
   const reset = () => {
-    updateDraft(isDetail ? defaultProductDetailImageTransform : defaultProductImageTransform);
+    updateDraft(isDetail
+      ? defaultProductDetailImageTransform
+      : getProductImageTransformForPlacement(product, {}, 'card'));
   };
 
   const startDrag = (event) => {

@@ -8,7 +8,7 @@ const normalize = (value = '') =>
 
 const icedCoffeeCardTuning = [
   {
-    match: ['iced coffee expresso', 'iced espresso'],
+    match: ['iced coffee expresso', 'iced coffee espresso', 'iced espresso'],
     scale: 0.72,
     y: '-16px',
   },
@@ -31,7 +31,7 @@ const icedCoffeeCardTuning = [
 
 const icedCoffeeFeaturedTuning = [
   {
-    match: ['iced coffee expresso', 'iced espresso'],
+    match: ['iced coffee expresso', 'iced coffee espresso', 'iced espresso'],
     scale: 0.72,
     y: '0px',
   },
@@ -43,6 +43,17 @@ const findTuning = (product, entries) => {
   return entries.find((entry) => entry.match.some((value) => name.includes(value)));
 };
 
+const getTuningTransform = (product, placement = 'card') => {
+  const tuning = findTuning(product, placement === 'featured' ? icedCoffeeFeaturedTuning : icedCoffeeCardTuning);
+  if (!tuning) return null;
+
+  return {
+    scale: tuning.scale,
+    offsetX: Number.parseFloat(tuning.x || '0') || 0,
+    offsetY: Number.parseFloat(tuning.y || '0') || 0,
+  };
+};
+
 export const defaultProductImageTransform = {
   scale: 1,
   offsetX: 0,
@@ -50,7 +61,9 @@ export const defaultProductImageTransform = {
 };
 
 export const productImageTransformLimits = {
-  scale: { min: 0.25, max: 3 },
+  // Keep extra room to enlarge while avoiding the oversized 300% state that
+  // could make a card image cover the whole public page.
+  scale: { min: 0.25, max: 2.2 },
   offsetX: { min: -240, max: 240 },
   offsetY: { min: -240, max: 240 },
 };
@@ -89,6 +102,18 @@ export const hasCustomProductImageTransform = (transform = {}) => {
   );
 };
 
+// Automatic tunings are also the starting point for the editor. This keeps a
+// one-step adjustment gradual for products whose default scale is smaller.
+export const getProductImageTransformForPlacement = (product, transform = {}, placement = 'card') => {
+  const normalizedTransform = normalizeProductImageTransform(transform);
+  if (hasCustomProductImageTransform(transform)) return normalizedTransform;
+
+  const tuning = getTuningTransform(product, placement);
+  return tuning
+    ? normalizeProductImageTransform({ ...defaultProductImageTransform, ...tuning })
+    : normalizedTransform;
+};
+
 export const getProductImageTransformStyle = (transform = {}) => {
   const normalizedTransform = normalizeProductImageTransform(transform);
   return {
@@ -103,12 +128,8 @@ export const getProductImageTuningStyle = (product, placement = 'card') => {
     return getProductImageTransformStyle(product.imageTransform);
   }
 
-  const tuning = findTuning(product, placement === 'featured' ? icedCoffeeFeaturedTuning : icedCoffeeCardTuning);
+  const tuning = getTuningTransform(product, placement);
   if (!tuning) return undefined;
 
-  return {
-    '--product-image-scale': tuning.scale,
-    '--product-image-x': tuning.x || '0px',
-    '--product-image-y': tuning.y || '0px',
-  };
+  return getProductImageTransformStyle(tuning);
 };
