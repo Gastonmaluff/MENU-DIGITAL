@@ -13,7 +13,7 @@ import {
   productImageTransformLimits,
 } from '../../utils/productImageTuning';
 import { getProductImageUrl } from '../../utils/productImages';
-import ProductDetailImage from '../public/ProductDetailImage';
+import ProductDetailCard from '../public/ProductDetailCard';
 import ProductImage from '../public/ProductImage';
 
 const stepTransform = (transform, changes, normalizeTransform) =>
@@ -135,30 +135,20 @@ export default function ProductImageCardAdjuster({
             <div className="image-adjust-body">
               <div className="image-adjust-preview-wrap">
                 {isDetail ? (
-                  <article className="product-modal image-adjust-preview-detail">
-                    <button className="modal-close" type="button" aria-label="Cerrar detalle"><X size={18} /></button>
-                    <div className="modal-hero">
-                      <div
-                        className="modal-image-stage image-adjust-drag-area"
-                        onPointerDown={startDrag}
-                        onPointerMove={drag}
-                        onPointerUp={stopDrag}
-                        onPointerCancel={stopDrag}
-                      >
-                        <ProductDetailImage
-                          src={imageUrl}
-                          alt={product.name || 'Producto'}
-                          transform={draft}
-                        />
-                      </div>
-                      <div>
-                        <span className="modal-kicker">Detalle del producto</span>
-                        <h3>{product.name || 'Producto'}</h3>
-                        <strong>{formatPrice(product.price)}</strong>
-                        <p>{product.description || product.shortDescription || 'Vista previa del detalle del producto.'}</p>
-                      </div>
-                    </div>
-                  </article>
+                  <ProductDetailCard
+                    product={product}
+                    transform={draft}
+                    showSuggested={false}
+                    className="image-adjust-preview-detail"
+                    onClose={() => setOpen(false)}
+                    imageStageProps={{
+                      className: 'image-adjust-drag-area',
+                      onPointerDown: startDrag,
+                      onPointerMove: drag,
+                      onPointerUp: stopDrag,
+                      onPointerCancel: stopDrag,
+                    }}
+                  />
                 ) : (
                   <div
                     className="product-card floating-product image-adjust-preview-card"

@@ -167,27 +167,20 @@ function ProductForm({ product, products, categories, variantGroups, saving, onI
       />
       <ProductImageCardAdjuster
         product={form}
-        value={form.detailImageTransform}
-        variant="detail"
-        onChange={(detailImageTransform) => setForm((current) => ({ ...current, detailImageTransform }))}
-        onSave={form.id
-          ? (detailImageTransform) => onImageTransformSave(form.id, 'detailImageTransform', detailImageTransform)
-          : undefined}
-      />
-      <ProductImageCardAdjuster
-        product={form}
         value={form.imageTransform}
         onChange={(imageTransform) => setForm((current) => ({ ...current, imageTransform }))}
         onSave={form.id
           ? (imageTransform) => onImageTransformSave(form.id, 'imageTransform', imageTransform)
           : undefined}
       />
-      <ImageUploader
-        label="Imagen destacada opcional (solo portada)"
-        value={form.featuredImageUrl}
-        onChange={(url) => updateImageField('featuredImageUrl', url)}
-        onUploadingChange={setUploadActive}
-        onError={(error) => setImageUploadError(error.message)}
+      <ProductImageCardAdjuster
+        product={form}
+        value={form.detailImageTransform}
+        variant="detail"
+        onChange={(detailImageTransform) => setForm((current) => ({ ...current, detailImageTransform }))}
+        onSave={form.id
+          ? (detailImageTransform) => onImageTransformSave(form.id, 'detailImageTransform', detailImageTransform)
+          : undefined}
       />
       {imageUploadError && <small className="admin-error-text">{imageUploadError}</small>}
       <div className="admin-switch-row">
