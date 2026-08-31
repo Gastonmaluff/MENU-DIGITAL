@@ -16,6 +16,7 @@ import SettingsForm from './components/admin/SettingsForm';
 import VariantGroupList from './components/admin/VariantGroupList';
 import PublicMenu from './components/public/PublicMenu';
 import { AuthProvider } from './hooks/useAuth';
+import { registerOfflineSupport } from './services/offlineService';
 import { USER_ROLES } from './utils/roles';
 import './styles.css';
 
@@ -81,3 +82,5 @@ createRoot(document.getElementById('root')).render(
     <App />
   </StrictMode>,
 );
+
+registerOfflineSupport();

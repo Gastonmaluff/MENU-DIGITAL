@@ -4,7 +4,9 @@ import { useProductOptions } from '../../hooks/useProductOptions';
 import { useProducts } from '../../hooks/useProducts';
 import { useSettings } from '../../hooks/useSettings';
 import { useVariantGroups } from '../../hooks/useVariantGroups';
+import { registerOfflineSupport } from '../../services/offlineService';
 import { resolveAssetUrl } from '../../utils/assets';
+import { preloadMenuImages } from '../../utils/menuAssetCache';
 import { getProductFeaturedImageUrl, getProductImageUrl } from '../../utils/productImages';
 import CategoryPills from './CategoryPills';
 import FeaturedProduct from './FeaturedProduct';
@@ -14,6 +16,9 @@ import ProductGrid from './ProductGrid';
 import ThemeWrapper from './ThemeWrapper';
 
 const CATEGORY_TRANSITION_MS = 340;
+const INITIAL_DATA_PROGRESS = 12;
+const IMAGES_READY_PROGRESS = 96;
+const LOADER_COMPLETION_DELAY_MS = 180;
 const MAX_MAIN_PRODUCTS = 7;
 const MAIN_GRID_LIMIT_WITH_MORE = 5;
 
@@ -25,45 +30,12 @@ const categoryFallbackMeta = {
   'no-coffee': { name: 'No Coffee', icon: 'Leaf', sortOrder: 5 },
 };
 
-const preloadingImages = new Set();
-
 const titleFromSlug = (slug) =>
   slug
     .split('-')
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
-
-const preloadImages = (urls) => {
-  const uniqueUrls = [...new Set(urls.filter(Boolean))];
-  if (uniqueUrls.length === 0) return Promise.resolve();
-
-  return Promise.allSettled(
-    uniqueUrls.map(
-      (url) =>
-        new Promise((resolve) => {
-          const image = new Image();
-          preloadingImages.add(image);
-          const settle = () => {
-            preloadingImages.delete(image);
-            resolve();
-          };
-          image.decoding = 'async';
-          image.onload = settle;
-          image.onerror = settle;
-          image.src = url;
-        }),
-    ),
-  );
-};
-
-const preloadImagesWithTimeout = (urls, timeoutMs = 8000) =>
-  Promise.race([
-    preloadImages(urls),
-    new Promise((resolve) => {
-      window.setTimeout(resolve, timeoutMs);
-    }),
-  ]);
 
 export default function PublicMenu() {
   const { settings, syncing: syncingSettings, error: settingsError } = useSettings();
@@ -77,14 +49,15 @@ export default function PublicMenu() {
   const [visibleCategoryId, setVisibleCategoryId] = useState('');
   const [categoryTransition, setCategoryTransition] = useState(null);
   const [initialMenuReady, setInitialMenuReady] = useState(false);
-  const [isPreparingCategory, setIsPreparingCategory] = useState(false);
-  const [showPreparationOverlay, setShowPreparationOverlay] = useState(false);
+  const [loadingProgress, setLoadingProgress] = useState(0);
+  const [loadingStatus, setLoadingStatus] = useState('Sincronizando menú...');
   const [stageHeight, setStageHeight] = useState(0);
   const currentPanelRef = useRef(null);
   const stageRef = useRef(null);
   const transitionRequestRef = useRef(0);
   const transitionTimeoutRef = useRef(null);
-  const preparationTimeoutRef = useRef(null);
+  const preloadRequestRef = useRef(0);
+  const loaderCompletionTimeoutRef = useRef(null);
 
   const publicProducts = useMemo(() => (usingDemoProducts ? [] : products), [products, usingDemoProducts]);
   const derivedCategories = useMemo(() => {
@@ -149,18 +122,17 @@ export default function PublicMenu() {
   const content = getCategoryContent(contentCategoryId, contentViewMode);
   const firebaseReady = !syncingSettings && !syncingCategories && !syncingProducts && !syncingVariants && !syncingProductOptions;
   const firebaseError = settingsError || categoriesError || productsError;
-  const getVisibleCategoryImageUrls = useCallback((categoryId, viewMode = 'main') => {
-    const categoryContent = getCategoryContent(categoryId, viewMode);
-    const visibleGridProducts = categoryContent.gridProducts.slice(0, categoryContent.visibleCount);
-    return [
-      getProductFeaturedImageUrl(categoryContent.featuredProduct) || getProductImageUrl(categoryContent.featuredProduct),
-      ...visibleGridProducts.map(getProductImageUrl),
-    ].map(resolveAssetUrl);
-  }, [getCategoryContent]);
-  const initialImageUrls = useMemo(() => {
-    if (!firebaseReady) return [];
-    return getVisibleCategoryImageUrls(contentCategoryId);
-  }, [contentCategoryId, firebaseReady, getVisibleCategoryImageUrls]);
+  const allMenuImageUrls = useMemo(
+    () =>
+      [
+        resolveAssetUrl(settings.logoUrl),
+        ...activeProducts.flatMap((product) => [
+          resolveAssetUrl(getProductImageUrl(product)),
+          resolveAssetUrl(getProductFeaturedImageUrl(product)),
+        ]),
+      ].filter(Boolean),
+    [activeProducts, settings.logoUrl],
+  );
 
   useEffect(() => {
     if (!currentCategoryId) return;
@@ -170,33 +142,41 @@ export default function PublicMenu() {
   }, [activeCategories, currentCategoryId, visibleCategoryId]);
 
   useEffect(() => {
-    let cancelled = false;
     if (initialMenuReady || !firebaseReady) return undefined;
 
-    preloadImages(initialImageUrls).then(() => {
-      if (!cancelled) setInitialMenuReady(true);
+    const requestId = preloadRequestRef.current + 1;
+    preloadRequestRef.current = requestId;
+    window.clearTimeout(loaderCompletionTimeoutRef.current);
+    setLoadingProgress(INITIAL_DATA_PROGRESS);
+    setLoadingStatus('Preparando imágenes...');
+
+    const imagePreload = preloadMenuImages(allMenuImageUrls, ({ completed, total }) => {
+      if (preloadRequestRef.current !== requestId) return;
+      const imageProgress = total === 0 ? 1 : completed / total;
+      setLoadingProgress(
+        Math.round(INITIAL_DATA_PROGRESS + imageProgress * (IMAGES_READY_PROGRESS - INITIAL_DATA_PROGRESS)),
+      );
+    });
+
+    Promise.all([imagePreload, registerOfflineSupport()]).then(() => {
+      if (preloadRequestRef.current !== requestId) return;
+      setLoadingProgress(100);
+      setLoadingStatus('Menú listo');
+      loaderCompletionTimeoutRef.current = window.setTimeout(() => {
+        if (preloadRequestRef.current === requestId) setInitialMenuReady(true);
+      }, LOADER_COMPLETION_DELAY_MS);
     });
 
     return () => {
-      cancelled = true;
+      if (preloadRequestRef.current === requestId) preloadRequestRef.current += 1;
+      window.clearTimeout(loaderCompletionTimeoutRef.current);
     };
-  }, [firebaseReady, initialImageUrls, initialMenuReady]);
+  }, [allMenuImageUrls, firebaseReady, initialMenuReady]);
 
   useEffect(() => {
-    if (!initialMenuReady || activeProducts.length === 0) return undefined;
-    const allProductUrls = activeProducts
-      .flatMap((product) => [getProductFeaturedImageUrl(product), getProductImageUrl(product)])
-      .map(resolveAssetUrl);
-    const preloadRest = () => preloadImages(allProductUrls);
-
-    if ('requestIdleCallback' in window) {
-      const idleId = window.requestIdleCallback(preloadRest, { timeout: 2500 });
-      return () => window.cancelIdleCallback(idleId);
-    }
-
-    const timeoutId = window.setTimeout(preloadRest, 700);
-    return () => window.clearTimeout(timeoutId);
-  }, [activeProducts, initialMenuReady]);
+    if (!initialMenuReady) return;
+    preloadMenuImages(allMenuImageUrls);
+  }, [allMenuImageUrls, initialMenuReady]);
 
   useEffect(() => {
     if (categoryTransition || !currentPanelRef.current) return undefined;
@@ -218,7 +198,7 @@ export default function PublicMenu() {
     () => () => {
       transitionRequestRef.current += 1;
       window.clearTimeout(transitionTimeoutRef.current);
-      window.clearTimeout(preparationTimeoutRef.current);
+      window.clearTimeout(loaderCompletionTimeoutRef.current);
     },
     [],
   );
@@ -232,8 +212,7 @@ export default function PublicMenu() {
       categoryId === activeCategoryId &&
       categoryId === fromCategoryId &&
       fromViewMode === 'main' &&
-      !categoryTransition &&
-      !isPreparingCategory
+      !categoryTransition
     ) {
       return;
     }
@@ -241,7 +220,6 @@ export default function PublicMenu() {
     const requestId = transitionRequestRef.current + 1;
     transitionRequestRef.current = requestId;
     window.clearTimeout(transitionTimeoutRef.current);
-    window.clearTimeout(preparationTimeoutRef.current);
 
     const lockedHeight = Math.ceil(
       currentPanelRef.current?.getBoundingClientRect().height ||
@@ -255,8 +233,6 @@ export default function PublicMenu() {
     setActiveCategoryId(categoryId);
     setMoreCategoryId('');
     setCategoryTransition(null);
-    setIsPreparingCategory(false);
-    setShowPreparationOverlay(false);
 
     if (categoryId === fromCategoryId) {
       return;
@@ -266,64 +242,22 @@ export default function PublicMenu() {
     const toIndex = activeCategories.findIndex((category) => category.id === categoryId);
     const direction = toIndex > fromIndex ? 'forward' : 'backward';
 
-    setIsPreparingCategory(true);
-    preparationTimeoutRef.current = window.setTimeout(() => {
-      if (transitionRequestRef.current === requestId) {
-        setShowPreparationOverlay(true);
-      }
-    }, 150);
-
-    preloadImagesWithTimeout(getVisibleCategoryImageUrls(categoryId)).then(() => {
+    setCategoryTransition({ from: fromCategoryId, fromViewMode, to: categoryId, direction, requestId });
+    transitionTimeoutRef.current = window.setTimeout(() => {
       if (transitionRequestRef.current !== requestId) return;
-
-      window.clearTimeout(preparationTimeoutRef.current);
-      setIsPreparingCategory(false);
-      setShowPreparationOverlay(false);
-      setCategoryTransition({ from: fromCategoryId, fromViewMode, to: categoryId, direction, requestId });
-
-      window.clearTimeout(transitionTimeoutRef.current);
-      transitionTimeoutRef.current = window.setTimeout(() => {
-        if (transitionRequestRef.current !== requestId) return;
-        setVisibleCategoryId(categoryId);
-        setCategoryTransition(null);
-      }, CATEGORY_TRANSITION_MS);
-    });
+      setVisibleCategoryId(categoryId);
+      setCategoryTransition(null);
+    }, CATEGORY_TRANSITION_MS);
   };
 
   const showMoreForCategory = () => {
     if (!contentCategoryId || categoryTransition) return;
-    const requestId = transitionRequestRef.current + 1;
-    transitionRequestRef.current = requestId;
-    window.clearTimeout(preparationTimeoutRef.current);
-    setIsPreparingCategory(true);
-    preparationTimeoutRef.current = window.setTimeout(() => {
-      if (transitionRequestRef.current === requestId) {
-        setShowPreparationOverlay(true);
-      }
-    }, 150);
-
-    preloadImagesWithTimeout(getVisibleCategoryImageUrls(contentCategoryId, 'more')).then(() => {
-      if (transitionRequestRef.current !== requestId) return;
-      window.clearTimeout(preparationTimeoutRef.current);
-      setIsPreparingCategory(false);
-      setShowPreparationOverlay(false);
-      setMoreCategoryId(contentCategoryId);
-    }).catch((error) => {
-      console.error('Error precargando más opciones', error);
-      if (transitionRequestRef.current !== requestId) return;
-      window.clearTimeout(preparationTimeoutRef.current);
-      setIsPreparingCategory(false);
-      setShowPreparationOverlay(false);
-      setMoreCategoryId(contentCategoryId);
-    });
+    setMoreCategoryId(contentCategoryId);
   };
 
   const closeMoreForCategory = () => {
     if (!contentCategoryId || categoryTransition) return;
     transitionRequestRef.current += 1;
-    window.clearTimeout(preparationTimeoutRef.current);
-    setIsPreparingCategory(false);
-    setShowPreparationOverlay(false);
     setMoreCategoryId('');
   };
 
@@ -359,7 +293,7 @@ export default function PublicMenu() {
     <ThemeWrapper settings={settings}>
       <main className="public-menu">
         {!initialMenuReady ? (
-          <PublicMenuLoader settings={settings} />
+          <PublicMenuLoader settings={settings} progress={loadingProgress} status={loadingStatus} />
         ) : (
           <>
             <MenuHeader settings={settings} />
@@ -372,14 +306,11 @@ export default function PublicMenu() {
               <div className="sync-status sync-status--soft">No pudimos sincronizar Firebase. Revisá la conexión.</div>
             )}
             <section
-              className={`category-content-stage ${categoryTransition ? 'is-transitioning' : ''} ${
-                isPreparingCategory ? 'is-preparing' : ''
-              }`}
+              className={`category-content-stage ${categoryTransition ? 'is-transitioning' : ''}`}
               style={stageHeight ? { '--category-stage-height': `${stageHeight}px` } : undefined}
               aria-live="polite"
               ref={stageRef}
             >
-              {showPreparationOverlay && <CategoryTransitionSkeleton />}
               {categoryTransition ? (
                 <>
                   <div
@@ -416,19 +347,9 @@ export default function PublicMenu() {
   );
 }
 
-function CategoryTransitionSkeleton() {
-  return (
-    <div className="category-transition-skeleton" aria-hidden="true">
-      <span className="category-transition-skeleton__hero" />
-      <span className="category-transition-skeleton__grid" />
-      <span className="category-transition-skeleton__grid" />
-      <span className="category-transition-skeleton__grid" />
-    </div>
-  );
-}
-
-function PublicMenuLoader({ settings }) {
+function PublicMenuLoader({ settings, progress, status }) {
   const logoUrl = resolveAssetUrl(settings.logoUrl);
+  const safeProgress = Math.min(100, Math.max(0, progress));
 
   return (
     <section className="public-loading-screen" aria-live="polite" aria-busy="true">
@@ -445,7 +366,23 @@ function PublicMenuLoader({ settings }) {
           <span>{settings.brandSubtitle}</span>
         </div>
       )}
-      <p>Cargando menú...</p>
+      <div
+        className="public-loading-progress"
+        role="progressbar"
+        aria-label="Carga del menú"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow={safeProgress}
+        style={{ '--menu-load-progress': `${safeProgress}%` }}
+      >
+        <div className="public-loading-progress__meta">
+          <span>{status}</span>
+          <strong>{safeProgress}%</strong>
+        </div>
+        <span className="public-loading-progress__track" aria-hidden="true">
+          <span className="public-loading-progress__bar" />
+        </span>
+      </div>
     </section>
   );
 }

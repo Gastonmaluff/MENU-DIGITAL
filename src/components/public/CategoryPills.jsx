@@ -14,7 +14,9 @@ export default function CategoryPills({ categories, activeCategoryId, onSelect, 
           onClick={() => onSelect(category.id)}
         >
           <AnimatedCategoryIcon name={category.icon} active={category.id === activeCategoryId} />
-          <span className="category-label">{category.name}</span>
+          <span className={`category-label ${category.name.length > 14 ? 'category-label--long' : ''}`}>
+            {category.name}
+          </span>
         </button>
       ))}
     </nav>
