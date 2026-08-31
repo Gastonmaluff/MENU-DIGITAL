@@ -103,10 +103,15 @@ export default function PublicMenu() {
       })
       .sort((a, b) => a.sortOrder - b.sortOrder);
   }, [publicProducts]);
-  const publicCategories = useMemo(
-    () => (usingDemoCategories ? derivedCategories : categories),
-    [categories, derivedCategories, usingDemoCategories],
-  );
+  const publicCategories = useMemo(() => {
+    const storedCategories = usingDemoCategories ? [] : categories;
+    const storedCategoryIds = new Set(storedCategories.map((category) => category.id));
+    const referencedCategories = derivedCategories.filter((category) => !storedCategoryIds.has(category.id));
+
+    return [...storedCategories, ...referencedCategories].sort(
+      (firstCategory, secondCategory) => firstCategory.sortOrder - secondCategory.sortOrder,
+    );
+  }, [categories, derivedCategories, usingDemoCategories]);
   const publicVariantGroups = useMemo(
     () => (usingDemoVariants ? [] : variantGroups),
     [usingDemoVariants, variantGroups],
