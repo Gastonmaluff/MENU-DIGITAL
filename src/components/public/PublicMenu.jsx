@@ -273,7 +273,7 @@ export default function PublicMenu() {
       }
     }, 150);
 
-    preloadImages(getVisibleCategoryImageUrls(categoryId)).then(() => {
+    preloadImagesWithTimeout(getVisibleCategoryImageUrls(categoryId)).then(() => {
       if (transitionRequestRef.current !== requestId) return;
 
       window.clearTimeout(preparationTimeoutRef.current);
