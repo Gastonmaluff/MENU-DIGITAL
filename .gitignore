@@ -1,5 +1,7 @@
 node_modules
 dist
+dist-cloudflare
+.cloudflare
 .env
 .env.local
 .env.*.local

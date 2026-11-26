@@ -108,3 +108,22 @@ npm run build
 ```
 
 Podés publicar `dist` en Firebase Hosting, Vercel o cualquier hosting estático compatible con SPAs.
+
+### Dominio Nirvana en Cloudflare
+
+`cloudflare/proxy-worker.js` monta la publicación de GitHub Pages en
+`https://www.nirvana.com.py/menu/`. Adapta las rutas de archivos y del router,
+redirige HTTP a HTTPS y el dominio sin `www` a `www`. Las actualizaciones del
+menú siguen publicándose con el workflow existente de GitHub Pages.
+
+La configuración de la cuenta, el Worker `nirvana-menu` y los dos dominios está
+en `cloudflare/cloudflare.config.ts`. Para publicar desde una cuenta autorizada:
+
+```bash
+npm run test:cloudflare
+npm run deploy:cloudflare
+```
+
+La prueba opcional contra la publicación real se habilita con
+`NIRVANA_LIVE_SMOKE=1`. El service worker conserva su alcance `/menu/` en el
+dominio nuevo; la tablet debe completar una primera carga con conexión.
