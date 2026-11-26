@@ -115,6 +115,8 @@ Podés publicar `dist` en Firebase Hosting, Vercel o cualquier hosting estático
 `https://www.nirvana.com.py/menu/`. Adapta las rutas de archivos y del router,
 redirige HTTP a HTTPS y el dominio sin `www` a `www`. Las actualizaciones del
 menú siguen publicándose con el workflow existente de GitHub Pages.
+La raíz `https://www.nirvana.com.py/` muestra una portada negra con el logo y
+un enlace «Ver menú»; esa portada se publica junto con el Worker.
 
 La configuración de la cuenta, el Worker `nirvana-menu` y los dos dominios está
 en `cloudflare/cloudflare.config.ts`. Para publicar desde una cuenta autorizada:

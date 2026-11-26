@@ -7,6 +7,64 @@ const MAX_TEXT_BYTES = 4 * 1024 * 1024;
 
 const textTypes = /(?:text\/html|text\/css|(?:application|text)\/(?:javascript|ecmascript))/i;
 
+const LANDING_HTML = `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Nirvana Café Gourmet. Descubrí nuestro menú.">
+  <title>Nirvana Café Gourmet</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: #000; color: #fff; color-scheme: dark; }
+    body { font-family: Arial, sans-serif; }
+    main {
+      min-height: 100vh;
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 40px;
+      padding: 32px 24px;
+    }
+    .logo {
+      display: block;
+      width: min(520px, 100%);
+      height: auto;
+      filter: brightness(0) invert(1);
+    }
+    .menu-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 52px;
+      min-width: 180px;
+      padding: 14px 32px;
+      border: 1px solid #fff;
+      border-radius: 6px;
+      color: #fff;
+      background: transparent;
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.4;
+      text-decoration: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .menu-link:hover { background: #fff; color: #000; }
+    .menu-link:focus-visible { outline: 3px solid #b87934; outline-offset: 6px; }
+    @media (max-width: 480px) { main { gap: 32px; } }
+  </style>
+</head>
+<body>
+  <main aria-label="Nirvana Café Gourmet">
+    <img class="logo" src="/menu/assets/nirvana-logo.png" width="2508" height="627" alt="Nirvana Café Gourmet">
+    <a class="menu-link" href="/menu">Ver menú</a>
+  </main>
+</body>
+</html>`;
+
 async function readBoundedText(response) {
   const reader = response.body?.getReader();
   if (!reader) return '';
@@ -36,8 +94,13 @@ export default {
     const canonical = new URL(url);
     canonical.protocol = 'https:';
     if (canonical.hostname === 'nirvana.com.py') canonical.hostname = 'www.nirvana.com.py';
-    if (canonical.pathname === '/' || canonical.pathname === '/menu') canonical.pathname = PUBLIC_BASE;
+    if (canonical.pathname === '/menu') canonical.pathname = PUBLIC_BASE;
     if (canonical.href !== url.href) return Response.redirect(canonical.href, 308);
+    if (url.pathname === '/') {
+      return new Response(request.method === 'HEAD' ? null : LANDING_HTML, {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+      });
+    }
     if (!url.pathname.startsWith(PUBLIC_BASE)) return new Response('Not found', { status: 404 });
 
     const upstream = new URL(ORIGIN_BASE + url.pathname.slice(PUBLIC_BASE.length), ORIGIN);

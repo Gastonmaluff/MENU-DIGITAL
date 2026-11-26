@@ -9,12 +9,27 @@ test('canonical redirects include www, HTTPS and query strings', async () => {
   for (const [input, expected] of [
     ['http://www.nirvana.com.py/menu?tablet=1', 'https://www.nirvana.com.py/menu/?tablet=1'],
     ['https://nirvana.com.py/menu/', 'https://www.nirvana.com.py/menu/'],
-    ['https://test.workers.dev/', 'https://test.workers.dev/menu/'],
+    ['http://www.nirvana.com.py/', 'https://www.nirvana.com.py/'],
+    ['https://nirvana.com.py/', 'https://www.nirvana.com.py/'],
   ]) {
     const response = await worker.fetch(new Request(input));
     assert.equal(response.status, 308);
     assert.equal(response.headers.get('location'), expected);
   }
+});
+
+test('homepage serves a black landing page with the logo and menu link', async () => {
+  const response = await worker.fetch(new Request('https://www.nirvana.com.py/'));
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type'), /text\/html/);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const html = await response.text();
+  assert.match(html, /background: #000/);
+  assert.match(html, /src="\/menu\/assets\/nirvana-logo.png"/);
+  assert.match(html, /href="\/menu">Ver menú<\/a>/);
+  const head = await worker.fetch(new Request('https://www.nirvana.com.py/', { method: 'HEAD' }));
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), '');
 });
 
 test('mounted app rewrites paths, isolates visitor credentials and fixes validators', async () => {
