@@ -1,19 +1,19 @@
 import { ImagePlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { resolveAssetUrl } from '../../utils/assets';
+import { useMenuImage } from '../../hooks/useMenuImage';
 
 export default function ProductImage({ src, alt, size = 'medium', loading = 'lazy' }) {
-  const imageSrc = resolveAssetUrl(src);
-  const [failedSrc, setFailedSrc] = useState('');
-  const visibleSrc = imageSrc && imageSrc !== failedSrc;
+  const { preferredSrc, originalSrc } = useMenuImage(src);
+  const [failedSources, setFailedSources] = useState([]);
+  const imageSrc = [preferredSrc, originalSrc].find((url) => url && !failedSources.includes(url));
 
   useEffect(() => {
-    setFailedSrc('');
-  }, [imageSrc]);
+    setFailedSources([]);
+  }, [preferredSrc, originalSrc]);
 
   return (
     <div className={`product-image-frame product-image-frame--${size}`}>
-      {visibleSrc ? (
+      {imageSrc ? (
         <img
           key={imageSrc}
           className={`product-image product-image--${size}`}
@@ -21,7 +21,7 @@ export default function ProductImage({ src, alt, size = 'medium', loading = 'laz
           alt={alt}
           loading={loading}
           decoding="async"
-          onError={() => setFailedSrc(imageSrc)}
+          onError={() => setFailedSources((current) => [...current, imageSrc])}
         />
       ) : (
         <div className="product-image-placeholder" aria-label={alt}>

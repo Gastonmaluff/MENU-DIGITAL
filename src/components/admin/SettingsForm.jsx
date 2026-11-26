@@ -9,6 +9,7 @@ export default function SettingsForm() {
   const [form, setForm] = useState({
     themeMode: settings.themeMode || 'light',
     whatsappOrderNumber: settings.whatsappOrderNumber || '',
+    publicImageMode: settings.publicImageMode === 'original' ? 'original' : 'optimized',
   });
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -17,8 +18,9 @@ export default function SettingsForm() {
     setForm({
       themeMode: settings.themeMode || 'light',
       whatsappOrderNumber: settings.whatsappOrderNumber || '',
+      publicImageMode: settings.publicImageMode === 'original' ? 'original' : 'optimized',
     });
-  }, [settings.themeMode, settings.whatsappOrderNumber]);
+  }, [settings.themeMode, settings.whatsappOrderNumber, settings.publicImageMode]);
 
   const save = async (event) => {
     event.preventDefault();
@@ -29,6 +31,7 @@ export default function SettingsForm() {
       await settingsService.save({
         themeMode: form.themeMode,
         whatsappOrderNumber: form.whatsappOrderNumber.replace(/\D/g, ''),
+        publicImageMode: form.publicImageMode,
       });
       setFeedback('Configuración actualizada.');
       await reload();
@@ -76,6 +79,33 @@ export default function SettingsForm() {
               onClick={() => setForm({ ...form, themeMode: 'dark' })}
             >
               Oscuro
+            </button>
+          </div>
+        </section>
+
+        <section className="settings-section settings-section--visual-mode">
+          <div>
+            <strong>Imágenes del menú</strong>
+            <span>Las versiones optimizadas cargan más rápido. Los originales se conservan y podés volver a usarlos.</span>
+          </div>
+          <div className="theme-toggle-admin" role="group" aria-label="Imágenes del menú">
+            <button
+              type="button"
+              className={form.publicImageMode === 'optimized' ? 'is-active' : ''}
+              aria-pressed={form.publicImageMode === 'optimized'}
+              disabled={saving}
+              onClick={() => setForm((current) => ({ ...current, publicImageMode: 'optimized' }))}
+            >
+              Optimizadas
+            </button>
+            <button
+              type="button"
+              className={form.publicImageMode === 'original' ? 'is-active' : ''}
+              aria-pressed={form.publicImageMode === 'original'}
+              disabled={saving}
+              onClick={() => setForm((current) => ({ ...current, publicImageMode: 'original' }))}
+            >
+              Originales
             </button>
           </div>
         </section>

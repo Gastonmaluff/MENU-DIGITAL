@@ -4,9 +4,12 @@ import { useProductOptions } from '../../hooks/useProductOptions';
 import { useProducts } from '../../hooks/useProducts';
 import { useSettings } from '../../hooks/useSettings';
 import { useVariantGroups } from '../../hooks/useVariantGroups';
+import { MenuImageContext } from '../../hooks/useMenuImage';
+import menuImageVariants from '../../data/menuImageVariants.json';
 import { registerOfflineSupport } from '../../services/offlineService';
 import { resolveAssetUrl } from '../../utils/assets';
 import { preloadMenuImages } from '../../utils/menuAssetCache';
+import { resolveMenuImage } from '../../utils/menuImageDelivery';
 import { getProductFeaturedImageUrl, getProductImageUrl } from '../../utils/productImages';
 import CategoryPills from './CategoryPills';
 import FeaturedProduct from './FeaturedProduct';
@@ -122,16 +125,24 @@ export default function PublicMenu() {
   const content = getCategoryContent(contentCategoryId, contentViewMode);
   const firebaseReady = !syncingSettings && !syncingCategories && !syncingProducts && !syncingVariants && !syncingProductOptions;
   const firebaseError = settingsError || categoriesError || productsError;
+  const resolvePublicImage = useCallback(
+    (source) => resolveMenuImage(source, {
+      mode: settings.publicImageMode,
+      variants: menuImageVariants,
+      baseUrl: import.meta.env.BASE_URL,
+    }),
+    [settings.publicImageMode],
+  );
   const allMenuImageUrls = useMemo(
     () =>
       [
         resolveAssetUrl(settings.logoUrl),
         ...activeProducts.flatMap((product) => [
-          resolveAssetUrl(getProductImageUrl(product)),
-          resolveAssetUrl(getProductFeaturedImageUrl(product)),
+          resolveAssetUrl(resolvePublicImage(getProductImageUrl(product))),
+          resolveAssetUrl(resolvePublicImage(getProductFeaturedImageUrl(product))),
         ]),
       ].filter(Boolean),
-    [activeProducts, settings.logoUrl],
+    [activeProducts, settings.logoUrl, resolvePublicImage],
   );
 
   useEffect(() => {
@@ -290,60 +301,62 @@ export default function PublicMenu() {
   );
 
   return (
-    <ThemeWrapper settings={settings}>
-      <main className="public-menu">
-        {!initialMenuReady ? (
-          <PublicMenuLoader settings={settings} progress={loadingProgress} status={loadingStatus} />
-        ) : (
-          <>
-            <MenuHeader settings={settings} />
-            <CategoryPills
-              categories={activeCategories}
-              activeCategoryId={currentCategoryId}
-              onSelect={selectCategory}
-            />
-            {firebaseError && (
-              <div className="sync-status sync-status--soft">No pudimos sincronizar Firebase. Revisá la conexión.</div>
-            )}
-            <section
-              className={`category-content-stage ${categoryTransition ? 'is-transitioning' : ''}`}
-              style={stageHeight ? { '--category-stage-height': `${stageHeight}px` } : undefined}
-              aria-live="polite"
-              ref={stageRef}
-            >
-              {categoryTransition ? (
-                <>
-                  <div
-                    className={`category-content-panel is-exiting is-${categoryTransition.direction}`}
-                    key={`exit-${categoryTransition.from}-${categoryTransition.requestId}`}
-                  >
-                    {renderCategoryContent(getCategoryContent(categoryTransition.from, categoryTransition.fromViewMode))}
-                  </div>
-                  <div
-                    className={`category-content-panel is-entering is-${categoryTransition.direction}`}
-                    key={`enter-${categoryTransition.to}-${categoryTransition.requestId}`}
-                  >
-                    {renderCategoryContent(getCategoryContent(categoryTransition.to))}
-                  </div>
-                </>
-              ) : (
-                <div className="category-content-panel is-current" key={`current-${contentCategoryId}`} ref={currentPanelRef}>
-                  {renderCategoryContent(content)}
-                </div>
+    <MenuImageContext.Provider value={resolvePublicImage}>
+      <ThemeWrapper settings={settings}>
+        <main className="public-menu">
+          {!initialMenuReady ? (
+            <PublicMenuLoader settings={settings} progress={loadingProgress} status={loadingStatus} />
+          ) : (
+            <>
+              <MenuHeader settings={settings} />
+              <CategoryPills
+                categories={activeCategories}
+                activeCategoryId={currentCategoryId}
+                onSelect={selectCategory}
+              />
+              {firebaseError && (
+                <div className="sync-status sync-status--soft">No pudimos sincronizar Firebase. Revisá la conexión.</div>
               )}
-            </section>
-            {settings.showFooter && <footer className="menu-footer">{settings.footerText}</footer>}
-            <ProductDetailModal
-              product={selectedProduct}
-              products={activeProducts}
-              productOptions={publicProductOptions}
-              variantGroups={publicVariantGroups}
-              onClose={() => setSelectedProduct(null)}
-            />
-          </>
-        )}
-      </main>
-    </ThemeWrapper>
+              <section
+                className={`category-content-stage ${categoryTransition ? 'is-transitioning' : ''}`}
+                style={stageHeight ? { '--category-stage-height': `${stageHeight}px` } : undefined}
+                aria-live="polite"
+                ref={stageRef}
+              >
+                {categoryTransition ? (
+                  <>
+                    <div
+                      className={`category-content-panel is-exiting is-${categoryTransition.direction}`}
+                      key={`exit-${categoryTransition.from}-${categoryTransition.requestId}`}
+                    >
+                      {renderCategoryContent(getCategoryContent(categoryTransition.from, categoryTransition.fromViewMode))}
+                    </div>
+                    <div
+                      className={`category-content-panel is-entering is-${categoryTransition.direction}`}
+                      key={`enter-${categoryTransition.to}-${categoryTransition.requestId}`}
+                    >
+                      {renderCategoryContent(getCategoryContent(categoryTransition.to))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="category-content-panel is-current" key={`current-${contentCategoryId}`} ref={currentPanelRef}>
+                    {renderCategoryContent(content)}
+                  </div>
+                )}
+              </section>
+              {settings.showFooter && <footer className="menu-footer">{settings.footerText}</footer>}
+              <ProductDetailModal
+                product={selectedProduct}
+                products={activeProducts}
+                productOptions={publicProductOptions}
+                variantGroups={publicVariantGroups}
+                onClose={() => setSelectedProduct(null)}
+              />
+            </>
+          )}
+        </main>
+      </ThemeWrapper>
+    </MenuImageContext.Provider>
   );
 }
 

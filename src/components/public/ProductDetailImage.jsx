@@ -1,6 +1,6 @@
 import { ImagePlus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { resolveAssetUrl } from '../../utils/assets';
+import { useMenuImage } from '../../hooks/useMenuImage';
 import { normalizeProductDetailImageTransform } from '../../utils/productDetailImageTuning';
 
 const ANALYSIS_SIZE = 512;
@@ -82,17 +82,20 @@ export default function ProductDetailImage({
   transform,
   loading = 'eager',
 }) {
-  const imageSrc = resolveAssetUrl(src);
+  const { preferredSrc, originalSrc } = useMenuImage(src);
   const frameRef = useRef(null);
-  const [failedSrc, setFailedSrc] = useState('');
+  const [failedSources, setFailedSources] = useState([]);
   const [bounds, setBounds] = useState(null);
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
   const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
-  const visibleSrc = imageSrc && imageSrc !== failedSrc;
+  const imageSrc = [preferredSrc, originalSrc].find((url) => url && !failedSources.includes(url));
   const normalizedTransform = normalizeProductDetailImageTransform(transform);
 
   useEffect(() => {
-    setFailedSrc('');
+    setFailedSources([]);
+  }, [preferredSrc, originalSrc]);
+
+  useEffect(() => {
     setBounds(null);
     setImageSize({ width: 0, height: 0 });
   }, [imageSrc]);
@@ -127,7 +130,10 @@ export default function ProductDetailImage({
     setImageSize({ width: image.naturalWidth, height: image.naturalHeight });
 
     try {
-      setBounds(getVisibleImageBounds(image));
+      // External originals used full bounds because their canvas was cross-origin.
+      // Serving a local variant must not silently change the saved framing.
+      const externalOriginal = new URL(originalSrc, window.location.href).origin !== window.location.origin;
+      setBounds(imageSrc !== originalSrc && externalOriginal ? FULL_IMAGE_BOUNDS : getVisibleImageBounds(image));
     } catch {
       setBounds(FULL_IMAGE_BOUNDS);
     }
@@ -135,7 +141,7 @@ export default function ProductDetailImage({
 
   return (
     <div className="product-detail-image-frame" ref={frameRef}>
-      {visibleSrc ? (
+      {imageSrc ? (
         <img
           key={imageSrc}
           className="product-detail-image"
@@ -146,7 +152,7 @@ export default function ProductDetailImage({
           draggable="false"
           style={imageStyle}
           onLoad={handleLoad}
-          onError={() => setFailedSrc(imageSrc)}
+          onError={() => setFailedSources((current) => [...current, imageSrc])}
         />
       ) : (
         <div className="product-image-placeholder" aria-label={alt}>

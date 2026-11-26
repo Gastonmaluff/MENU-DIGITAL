@@ -9,3 +9,5 @@ dist-cloudflare
 *.log
 .firebase
 .playwright-cli
+__pycache__/
+*.pyc

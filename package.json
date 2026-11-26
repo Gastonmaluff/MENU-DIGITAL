@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "test:cloudflare": "node --test cloudflare/proxy-worker.test.mjs",
+    "test:images": "node --test tests/menuImageDelivery.test.mjs",
     "deploy:cloudflare": "node cloudflare/prepare-deploy.mjs && cd cloudflare && npx --yes cf deploy --prebuilt --mode production",
     "preview": "vite preview",
     "lint": "eslint ."

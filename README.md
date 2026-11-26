@@ -85,6 +85,46 @@ El componente `ImageUploader` permite:
 
 Las imágenes se renderizan con `object-fit: contain`, sin deformarse ni recortarse, y reciben sombra automática por CSS.
 
+### Compresión reversible de las fotos
+
+El catálogo respaldado el 26 de noviembre de 2026 conserva sus URLs originales
+en Firebase. El menú público usa copias WebP en `public/assets/menu-optimized/`,
+asociadas mediante `src/data/menuImageVariants.json`. La conversión conserva la
+transparencia, la proporción y los márgenes; limita el lado mayor a 1600 px con
+calidad 88. Los editores continúan usando las fotos originales.
+
+Para volver a la calidad anterior, entrar en **Admin → Configuración → Imágenes
+del menú → Originales → Guardar configuración**. El menú conectado recibe el
+cambio desde Firebase. Una tablet desconectada necesita conectarse para recibir
+esa preferencia y descargar los originales que todavía no tenga guardados.
+Volver a **Optimizadas** habilita nuevamente las copias comprimidas. Este cambio
+no restaura ni modifica productos, precios o categorías.
+
+Las fotos nuevas o reemplazadas conservan su imagen original hasta preparar una
+nueva copia optimizada. Si una copia WebP no está disponible, la vista intenta
+cargar la foto original. Los nombres de Storage generados por el uploader son
+únicos; no se deben sobrescribir objetos existentes por fuera de ese flujo.
+
+Para preparar otro lote con respaldo privado fuera del repositorio:
+
+```powershell
+python -m pip install Pillow
+python scripts/prepare_menu_images.py --backup-dir "C:/ruta/privada/respaldo-nuevo"
+```
+
+El script solo lee Firebase: descarga primero todas las imágenes originales y
+guarda snapshots del catálogo y la configuración, verifica sus SHA-256 y después
+genera las copias. Las URLs con tokens permanecen en el respaldo privado. Para
+reanudar el mismo lote se puede añadir `--resume`; esto conserva su snapshot.
+El manifest público contiene únicamente identidades de objetos y rutas locales.
+Revisar la hoja de comparación del respaldo antes de publicar el nuevo lote.
+
+La versión del código previa a esta mejora quedó marcada en Git como
+`backup/antes-compresion-2026-11-26`. El respaldo privado contiene además una
+copia ZIP del código y los originales descargados. Los snapshots son de
+referencia: no restaurar todo Firestore para cambiar de calidad, porque eso
+podría pisar ediciones posteriores del dueño.
+
 ## Modo claro/oscuro y apariencia
 
 En `/admin/appearance` podés editar:
